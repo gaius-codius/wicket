@@ -460,13 +460,38 @@ func (in *installer) script(t *testing.T, name, body string) {
 	writeScript(t, p, body)
 }
 
+// writeScript writes an executable sh script that is safe to run at once.
 func writeScript(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+	// Hold ForkLock while the file is open for writing. A child forked by a
+	// parallel test would otherwise inherit the descriptor until it execs,
+	// and running the script meanwhile fails with "text file busy".
+	syscall.ForkLock.RLock()
+	err := os.WriteFile(path, []byte("#!/bin/sh\n"+body+"\n"), 0o755)
+	syscall.ForkLock.RUnlock()
+	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Scripts written while other tests start processes can be run straight away.
+func TestWriteScriptRunsAtOnce(t *testing.T) {
+	t.Parallel()
+	for g := range 16 {
+		t.Run(fmt.Sprintf("writer %d", g), func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			for i := range 100 {
+				p := filepath.Join(dir, fmt.Sprintf("script%d", i))
+				writeScript(t, p, "exit 0")
+				if err := exec.CommandContext(t.Context(), p).Run(); err != nil {
+					t.Fatalf("script %d: %v", i, err)
+				}
+			}
+		})
 	}
 }
 

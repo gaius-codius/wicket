@@ -235,17 +235,25 @@ func assignShares(m map[string]any, p *Profile) error {
 	}
 	out := make([]Share, 0, len(items))
 	for i, item := range items {
-		var s Share
-		if err := assignString(item, "path", &s.Path, true); err != nil {
-			return shareFieldErr(i, err)
-		}
-		if err := assignString(item, "name", &s.Name, true); err != nil {
+		s, err := shareFromTable(item)
+		if err != nil {
 			return shareFieldErr(i, err)
 		}
 		out = append(out, s)
 	}
 	p.Shares = out
 	return nil
+}
+
+func shareFromTable(m map[string]any) (Share, error) {
+	var s Share
+	if err := assignString(m, "path", &s.Path, true); err != nil {
+		return Share{}, err
+	}
+	if err := assignString(m, "name", &s.Name, true); err != nil {
+		return Share{}, err
+	}
+	return s, nil
 }
 
 func shareFieldErr(i int, err error) error {
@@ -274,9 +282,24 @@ func shareTables(v any) ([]map[string]any, error) {
 	}
 }
 
-func sharesToTOML(shares []Share) []map[string]any {
+// sharesToTOML is shares as a profile's shares value. old is the value it
+// replaces, or nil: an entry whose path and name are still in shares is kept
+// as it was, with any keys Wicket does not know. An edited entry is written
+// afresh, since nothing says which old entry it was.
+func sharesToTOML(shares []Share, old any) []map[string]any {
+	was, err := shareTables(old)
+	if err != nil {
+		was = nil // not a list of shares, so it has no entry to keep
+	}
 	out := make([]map[string]any, 0, len(shares))
 	for _, s := range shares {
+		if i := slices.IndexFunc(was, func(m map[string]any) bool {
+			o, err := shareFromTable(m)
+			return err == nil && o == s
+		}); i >= 0 {
+			out = append(out, was[i])
+			continue
+		}
 		m := map[string]any{"path": s.Path}
 		if s.Name != "" {
 			m["name"] = s.Name
@@ -395,7 +418,7 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 	if len(p.Shares) == 0 {
 		delete(out, "shares")
 	} else {
-		out["shares"] = sharesToTOML(p.Shares)
+		out["shares"] = sharesToTOML(p.Shares, table["shares"])
 	}
 	return out
 }

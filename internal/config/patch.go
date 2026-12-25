@@ -3,6 +3,7 @@ package config
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -76,8 +77,10 @@ func (d *document) matches(data []byte) bool {
 
 // sameValue is reflect.DeepEqual for decoded TOML, except that NaN equals
 // NaN, as nan in a file is the same value each time it is read, and times
-// compare by instant and zone name rather than by *time.Location.
+// compare by instant and zone name rather than by *time.Location. A list
+// Wicket set is the same value as the []any the decoder makes of it.
 func sameValue(a, b any) bool {
+	a, b = decodedList(a), decodedList(b)
 	switch x := a.(type) {
 	case map[string]any:
 		y, ok := b.(map[string]any)
@@ -87,17 +90,6 @@ func sameValue(a, b any) bool {
 		for k, v := range x {
 			w, ok := y[k]
 			if !ok || !sameValue(v, w) {
-				return false
-			}
-		}
-		return true
-	case []map[string]any:
-		y, ok := b.([]map[string]any)
-		if !ok || len(x) != len(y) {
-			return false
-		}
-		for i := range x {
-			if !sameValue(x[i], y[i]) {
 				return false
 			}
 		}
@@ -121,6 +113,28 @@ func sameValue(a, b any) bool {
 		return ok && x.Equal(y) && x.Location().String() == y.Location().String()
 	}
 	return reflect.DeepEqual(a, b)
+}
+
+// decodedList is v as the decoder returns an inline array, []any with int64
+// for integers, when v is one of the other types a list comes in: the []int
+// and []map[string]any Wicket sets, the latter also being what [[x]] tables
+// decode as. Any other value is returned as it is.
+func decodedList(v any) any {
+	switch x := v.(type) {
+	case []int:
+		out := make([]any, len(x))
+		for i, n := range x {
+			out[i] = int64(n)
+		}
+		return out
+	case []map[string]any:
+		out := make([]any, len(x))
+		for i, m := range x {
+			out[i] = m
+		}
+		return out
+	}
+	return v
 }
 
 // edit replaces src[start:end] with text; start == end inserts.
@@ -355,7 +369,7 @@ func patchProfile(src []byte, stmts []stmt, h int, old, now map[string]any, nl s
 	for k := range keys {
 		ov, inOld := old[k]
 		nv, inNow := now[k]
-		if inOld && inNow && reflect.DeepEqual(ov, nv) {
+		if inOld && inNow && sameValue(ov, nv) {
 			continue
 		}
 		if !inOld {
@@ -452,10 +466,23 @@ func orderKeys(keys []string) []string {
 }
 
 // formatValue writes v as TOML, the way the encoder would. Wicket sets
-// strings, booleans, integers, and the shares array of inline tables.
+// strings, booleans, integers, lists of integers, and the shares array of
+// inline tables. A share kept from a hand-edited file may hold other lists.
 func formatValue(v any) (string, error) {
 	switch x := v.(type) {
 	case string, bool, int64, int:
+	case []int:
+		return formatValue(decodedList(x))
+	case []any:
+		items := make([]string, 0, len(x))
+		for _, item := range x {
+			s, err := formatValue(item)
+			if err != nil {
+				return "", err
+			}
+			items = append(items, s)
+		}
+		return "[" + strings.Join(items, ", ") + "]", nil
 	case []map[string]any:
 		return formatShareArray(x)
 	default:
@@ -473,33 +500,39 @@ func formatValue(v any) (string, error) {
 }
 
 // formatShareArray writes shares as one inline array so a patch can replace
-// the value in place without rewriting the rest of the profile.
+// the value in place without rewriting the rest of the profile. A share's
+// name and path come first, then any other keys it has, by name.
 func formatShareArray(shares []map[string]any) (string, error) {
-	if len(shares) == 0 {
-		return "[]", nil
-	}
 	parts := make([]string, 0, len(shares))
 	for _, s := range shares {
-		var fields []string
-		if name, ok := s["name"].(string); ok && name != "" {
-			n, err := formatValue(name)
+		if _, ok := s["path"].(string); !ok {
+			return "", errLayout
+		}
+		fields := make([]string, 0, len(s))
+		for _, k := range shareKeys(s) {
+			v, err := formatValue(s[k])
 			if err != nil {
 				return "", err
 			}
-			fields = append(fields, "name = "+n)
+			// A key kept from a hand-edited file may need quotes.
+			fields = append(fields, toml.Key{k}.String()+" = "+v)
 		}
-		path, ok := s["path"].(string)
-		if !ok {
-			return "", errLayout
-		}
-		p, err := formatValue(path)
-		if err != nil {
-			return "", err
-		}
-		fields = append(fields, "path = "+p)
 		parts = append(parts, "{ "+strings.Join(fields, ", ")+" }")
 	}
 	return "[" + strings.Join(parts, ", ") + "]", nil
+}
+
+// shareKeys is the order formatShareArray writes a share's keys in.
+func shareKeys(share map[string]any) []string {
+	var first, rest []string
+	for _, k := range slices.Sorted(maps.Keys(share)) {
+		if k == "name" || k == "path" {
+			first = append(first, k)
+		} else {
+			rest = append(rest, k)
+		}
+	}
+	return append(first, rest...)
 }
 
 // literalString writes v the way old, the value it replaces, was written

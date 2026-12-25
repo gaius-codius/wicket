@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"golang.org/x/term"
 
@@ -126,7 +128,36 @@ func runConnect(args []string, stdout, stderr io.Writer) int {
 	if out.MaybeCertificate() && launcher.Terminal == nil {
 		fmt.Fprintf(stderr, "%s: TLS connection failed. If the server's certificate is new or has changed, run `wicket connect %s` in the foreground of a terminal, with its output on the terminal: FreeRDP shows the certificate there and asks before trusting it.\n", plan.Client, shellQuote(name))
 	}
+	lacks, sig := lacksPrinting(launcher, p, out)
+	if sig != 0 {
+		return 128 + int(sig)
+	}
+	if lacks {
+		fmt.Fprintf(stderr, "%s: this FreeRDP was built without printing support (CUPS), which is probably why the session ended. Turn the profile's printer off, or install a build that has it.\n", plan.Client)
+	}
 	return out.ExitStatus()
+}
+
+// lacksPrinting is launcher.LacksPrinting, stopped by a signal to Wicket: the
+// session has ended, and no longer takes them. sig is the one that came, or 0,
+// so that whoever asked Wicket to stop can tell from its exit status.
+func lacksPrinting(launcher *rdp.Launcher, p config.Profile, out rdp.Outcome) (lacks bool, sig syscall.Signal) {
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer signal.Stop(sigs)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan bool, 1)
+	go func() { done <- launcher.LacksPrinting(ctx, p, out) }()
+	select {
+	case lacks = <-done:
+		return lacks, 0
+	case s := <-sigs:
+		cancel()
+		<-done
+		sig, _ = s.(syscall.Signal)
+		return false, sig
+	}
 }
 
 // writesTo reports whether w is the terminal tty, as os.Stdout is when

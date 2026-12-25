@@ -173,7 +173,7 @@ func (a *App) planSave(oldName string, newP config.Profile, intent PasswordInten
 	// already trimmed on its way into the field, so typing the same trailing
 	// space was the only way to see "must not have leading or trailing
 	// whitespace" -- the validator still guards a hand-edited config file.
-	trim(&newP.Name, &newP.Host, &newP.User, &newP.Domain, &newP.Client, &newP.Size)
+	trim(&newP.Name, &newP.Host, &newP.User, &newP.Domain, &newP.Client, &newP.Size, &newP.Printer.Name)
 	// The in-use rules are asked here, before any keyring work, so a host
 	// Upsert would refuse costs nothing and reports like every other field
 	// error rather than after a password has been copied.
@@ -451,6 +451,9 @@ type ConnectResult struct {
 	// Output is the end of what the client logged, raw. It is never drawn
 	// as it is: clientNote cleans it first.
 	Output []byte
+	// NoPrinting says the profile shares a printer and its client was built
+	// without printing, which is probably what ended the session.
+	NoPrinting bool
 }
 
 // sessionWaitDelay bounds how long a session's end waits on output from
@@ -460,6 +463,8 @@ const sessionWaitDelay = 2 * time.Second
 // Session is a client started from the TUI and not yet collected.
 type Session struct {
 	rdp *rdp.Session
+	// profile is what it was started for.
+	profile config.Profile
 	// output keeps the end of what the client logged; nil for a client
 	// that wrote to the terminal.
 	output *rdp.Tail
@@ -531,7 +536,7 @@ func (a *App) start(p config.Profile, cred rdp.Credential, checked config.Checke
 	// so that StopSession finds the client from the moment it exists. The
 	// last-used time is not recorded here: RecordUse takes a lock another
 	// Wicket may hold, and the TUI calls it off its update loop.
-	s := &Session{rdp: rs, output: out}
+	s := &Session{rdp: rs, profile: p, output: out}
 	a.mu.Lock()
 	a.active = s
 	a.mu.Unlock()
@@ -557,7 +562,14 @@ func (a *App) Wait(s *Session) ConnectResult {
 	}
 	a.mu.Unlock()
 	cl := rdp.Classify(out)
-	res := ConnectResult{Class: cl, Outcome: out}
+	l := a.Launcher
+	if l == nil {
+		l = &rdp.Launcher{}
+	}
+	// The context the keyring uses ends with Wicket, and so does this.
+	ctx, cancel := a.keyringContext(0)
+	defer cancel()
+	res := ConnectResult{Class: cl, Outcome: out, NoPrinting: l.LacksPrinting(ctx, s.profile, out)}
 	if s.output != nil {
 		res.Output = s.output.Bytes()
 	}

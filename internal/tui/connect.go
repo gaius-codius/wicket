@@ -24,8 +24,8 @@ type retryState struct {
 	// note is the client's own last word on why, cleaned for the screen.
 	note string
 	// fullscreen and fullscreenWhy are a hint for a known client failure
-	// under fullscreen, worked out when the session ended; see
-	// fullscreenHint.
+	// under fullscreen, or with a shared printer, worked out when the
+	// session ended; see fullscreenHint and noPrintingAction.
 	fullscreen    string
 	fullscreenWhy string
 	// certificate marks a FreeRDP client whose TLS connection failed, as it
@@ -139,6 +139,10 @@ func (m Model) applyConnect(p config.Profile, cred rdp.Credential, keepUseOnce b
 		warn += s
 	}
 	join(cr.Warning)
+	inOverlay := cr.Class == rdp.ClassStartError || cr.Class == rdp.ClassShortSession || cr.Class == rdp.ClassFailed
+	if cr.NoPrinting && !inOverlay {
+		join(cr.Outcome.Client + " has no printing support: turn the printer off")
+	}
 	join(extra)
 	status := cr.Status
 	if warn != "" {
@@ -165,6 +169,11 @@ func (m Model) applyConnect(p config.Profile, cred rdp.Credential, keepUseOnce b
 			note: clientNote(cr.Output, cred),
 		}
 		m.retry.fullscreen, m.retry.fullscreenWhy = m.app.fullscreenHint(p, cr.Outcome)
+		if cr.NoPrinting {
+			// The fullscreen hint comes with another exit code, so the two
+			// never compete for the slot.
+			m.retry.fullscreen, m.retry.fullscreenWhy = noPrintingAction, noPrintingWhy
+		}
 		m.retry.certificate = cr.Class == rdp.ClassFailed && cr.Outcome.MaybeCertificate()
 		m.view = viewRetry
 		// The overlay carries the session's own message; only the other
@@ -259,6 +268,14 @@ func (m Model) retryConnect() (tea.Model, tea.Cmd) {
 // only when the password may be to blame (see rdp.Outcome.MaybeCredentials):
 // under "could not connect" or a logoff it pointed at the wrong culprit.
 const retryHint = "If the password may be wrong, press n for a new password."
+
+// noPrintingAction and noPrintingWhy are the retry overlay's hint after a
+// session that shared a printer through a FreeRDP that cannot print; see
+// rdp.Launcher.LacksPrinting.
+const (
+	noPrintingAction = "Turn the printer off, or install a FreeRDP with printing (CUPS)."
+	noPrintingWhy    = "This FreeRDP was built without printing, which probably ended the session."
+)
 
 // fullscreenHint is for FreeRDP's SDL client giving up before it connects
 // with fullscreen on. On a fractionally scaled Wayland monitor it can misread

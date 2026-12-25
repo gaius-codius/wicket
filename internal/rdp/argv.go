@@ -62,6 +62,13 @@ func BuildCheckedPlan(p config.Profile, checked config.CheckedShares) (Plan, err
 		// turns it off.
 		args = append(args, "-clipboard")
 	}
+	switch {
+	case p.Printer.All:
+		args = append(args, "/printer")
+	case p.Printer.Name != "":
+		// Never "/printer:" with no name, which FreeRDP reads as all of them.
+		args = append(args, "/printer:"+p.Printer.Name)
+	}
 	if p.ShareHome {
 		// FreeRDP finds the home folder itself, as it launches, so no path
 		// is put on the command line. Nothing is checked, not even where

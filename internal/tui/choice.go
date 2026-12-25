@@ -23,6 +23,22 @@ var scaleChoices = []choice[int]{
 	{180, "180%"},
 }
 
+// printerChoice is what the printer row stands on.
+type printerChoice int
+
+const (
+	printerOff printerChoice = iota
+	printerAll
+	// printerNamed makes the row a text input for one printer's name.
+	printerNamed
+)
+
+var printerChoices = []choice[printerChoice]{
+	{printerOff, "off"},
+	{printerAll, "all"},
+	{printerNamed, "named…"},
+}
+
 func choiceIndex[T comparable](choices []choice[T], cur T) int {
 	return slices.IndexFunc(choices, func(c choice[T]) bool { return c.value == cur })
 }

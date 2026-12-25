@@ -4,3 +4,4 @@ administrative session:i:0
 screen mode id:i:1
 use multimon:i:0
 redirectclipboard:i:1
+redirectprinters:i:0

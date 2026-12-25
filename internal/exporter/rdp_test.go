@@ -41,6 +41,7 @@ func sharesProfile() config.Profile {
 	p.Multimon = true
 	p.Clipboard = false
 	p.Admin = true
+	p.Printer.All = true
 	p.Shares = []config.Share{
 		{Path: "/srv/wicket-export-plain"},
 		{Path: "/srv/wicket-export-docs", Name: "docs"},
@@ -126,7 +127,7 @@ func TestRDP_WritesNoSecretOrID(t *testing.T) {
 		"full address": true, "username": true, "domain": true,
 		"screen mode id": true, "desktopwidth": true, "desktopheight": true,
 		"use multimon": true, "redirectclipboard": true, "drivestoredirect": true,
-		"administrative session": true,
+		"administrative session": true, "redirectprinters": true,
 	}
 	for _, p := range []config.Profile{minimalProfile(), sharesProfile()} {
 		text, _ := RDP(p)
@@ -151,6 +152,7 @@ func TestRDP_Omissions(t *testing.T) {
 	p.ShareHome = true
 	p.Scale = 140
 	p.DynamicResolution = false
+	p.Printer.Name = "Office"
 	p.Shares = []config.Share{
 		{Path: "/srv/a;b"},
 		{Path: "/srv/(x)"},
@@ -164,9 +166,13 @@ func TestRDP_Omissions(t *testing.T) {
 	for _, o := range omitted {
 		got = append(got, o.Setting)
 	}
-	want := []string{"size 80%", `share "/srv/a;b"`, `share "/srv/(x)"`, `share "~"`, `share "/"`, `share "/proc/self/cwd"`, "share_home", "scale 140", "dynamic resolution off"}
+	want := []string{"size 80%", `printer "Office"`, `share "/srv/a;b"`, `share "/srv/(x)"`, `share "~"`, `share "/"`, `share "/proc/self/cwd"`, "share_home", "scale 140", "dynamic resolution off"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("omitted %q, want %q", got, want)
+	}
+	// One printer must not become all of them.
+	if !strings.Contains(text, "redirectprinters:i:0\n") {
+		t.Errorf("a named printer not written as off:\n%s", text)
 	}
 	if !strings.Contains(text, "drivestoredirect:s:/srv/kept(kept)\n") {
 		t.Errorf("kept share missing:\n%s", text)

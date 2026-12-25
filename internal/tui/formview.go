@@ -275,6 +275,10 @@ func (m *Model) formValue(id, width int) string {
 		return m.onOff(f.p.DynamicResolution, width)
 	case fieldClipboard:
 		return m.onOff(f.p.Clipboard, width)
+	case fieldPrinter:
+		if f.printerAt != printerNamed {
+			return choiceValue(m.styles, printerChoices, f.printerAt, width)
+		}
 	case fieldShareHome:
 		return m.onOff(f.p.ShareHome, width)
 	case fieldShareAdd:
@@ -444,6 +448,9 @@ func (m *Model) formHelpLine(id, width int) string {
 	}
 	if id == fieldClient {
 		text = m.form.clientHelp()
+	}
+	if id == fieldPrinter && m.form.printerAt == printerNamed {
+		text = "As `lpstat -e` lists it. `←` from the start goes back."
 	}
 	var b strings.Builder
 	left := width

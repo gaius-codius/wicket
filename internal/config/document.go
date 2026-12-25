@@ -210,6 +210,9 @@ func profileFromTable(m map[string]any) (Profile, error) {
 	if err := assignBool(m, "share_home", &p.ShareHome); err != nil {
 		return Profile{}, err
 	}
+	if err := assignPrinter(m, &p.Printer); err != nil {
+		return Profile{}, err
+	}
 	if err := assignBool(m, "admin", &p.Admin); err != nil {
 		return Profile{}, err
 	}
@@ -440,6 +443,11 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 		} else {
 			out[key] = v.val
 		}
+	}
+	if v := p.Printer.tomlValue(); v != nil {
+		out["printer"] = v
+	} else {
+		delete(out, "printer")
 	}
 	// shares follows the same rule: omit when empty so an untouched
 	// profile does not grow a key.

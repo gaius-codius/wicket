@@ -73,6 +73,34 @@ func TestBuildPlan_Goldens(t *testing.T) {
 				Size: "1280x720", DynamicResolution: true, Scale: 100, Clipboard: true, Admin: true,
 			},
 		},
+		{
+			file: "sdl-freerdp3-printers.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "sdl-freerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Printer: config.Printer{All: true},
+			},
+		},
+		{
+			file: "sdl-freerdp3-printer-named.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "sdl-freerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Printer: config.Printer{Name: "Front desk"},
+			},
+		},
+		{
+			file: "xfreerdp3-printers.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "xfreerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Printer: config.Printer{All: true},
+			},
+		},
+		{
+			file: "xfreerdp3-printer-named.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "xfreerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Printer: config.Printer{Name: "Front desk"},
+			},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.file, func(t *testing.T) {

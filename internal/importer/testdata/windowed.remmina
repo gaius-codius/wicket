@@ -5,3 +5,4 @@ server=desk.local
 username=sam
 viewmode=1
 console=0
+shareprinter=0

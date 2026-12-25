@@ -26,6 +26,7 @@ const (
 	fieldDynamic
 	fieldScale
 	fieldClipboard
+	fieldPrinter
 	fieldShareHome
 	fieldShareAdd
 	fieldPassword
@@ -105,6 +106,11 @@ var fieldSpecs = [fieldCount]fieldSpec{
 		key:   "clipboard",
 		help:  "Copy and paste between here and there. `space` switches.",
 	},
+	fieldPrinter: {
+		label: "printer",
+		key:   "printer",
+		help:  "Let the remote machine see and use printers here. `←/→` to choose.",
+	},
 	fieldShareHome: {
 		label: "home folder",
 		key:   "share_home",
@@ -157,7 +163,7 @@ type formSection struct {
 var formSections = []formSection{
 	{"CONNECTION", []int{fieldName, fieldHost, fieldUser, fieldDomain}},
 	{"DISPLAY", []int{fieldSize, fieldFullscreen, fieldMultimon, fieldDynamic, fieldScale}},
-	{"SHARING", []int{fieldClipboard, fieldShareHome, fieldShareAdd}},
+	{"SHARING", []int{fieldClipboard, fieldPrinter, fieldShareHome, fieldShareAdd}},
 	{"PASSWORD", []int{fieldPassword, fieldForget}},
 	{"ADVANCED", []int{fieldClient, fieldAdmin}},
 }
@@ -202,6 +208,11 @@ type formState struct {
 	// the form opened. PATH is searched once, then, rather than per frame.
 	clientMissing string
 
+	// printerAt is the printer row's current choice. On printerNamed the row
+	// is a text input, whose name may still be empty; p.Printer then shares
+	// nothing, and saveForm asks for the name rather than save it as off.
+	printerAt printerChoice
+
 	// shareEdit is the Shares index being typed into, or -1. sharePart is
 	// "path" or "name". shareInput holds that edit; share rows do not use
 	// the inputs table.
@@ -236,12 +247,39 @@ func (f *formState) setClientChoice(at int) {
 	f.p.Client = f.clients[at]
 }
 
-// clientLeavesText reports whether key takes the client row out of its text
-// input and back to the choices: ← with the cursor already at the start,
-// where it would otherwise do nothing. Everywhere else ← moves in the text.
-func (f formState) clientLeavesText(key string) bool {
-	return f.field == fieldClient && f.clientCustom() && len(f.clients) > 0 &&
-		key == "left" && f.inputs[fieldClient].Position() == 0
+// setPrinterChoice moves the printer row to choice at. The name typed is
+// kept while another choice is shown, as the client row keeps its own.
+func (f *formState) setPrinterChoice(at printerChoice) {
+	f.printerAt = at
+	in := &f.inputs[fieldPrinter]
+	in.Blur()
+	switch at {
+	case printerOff:
+		f.p.Printer = config.Printer{}
+	case printerAll:
+		f.p.Printer = config.Printer{All: true}
+	case printerNamed:
+		f.p.Printer = config.Printer{Name: in.Value()}
+		if f.field == fieldPrinter {
+			in.Focus()
+			in.CursorEnd()
+		}
+	}
+	if f.errField == fieldPrinter {
+		f.clearError()
+	}
+}
+
+// leavesText reports whether key takes a row that is both choices and a text
+// input back to its choices: ← with the cursor already at the start, where it
+// would otherwise do nothing. Everywhere else ← moves in the text.
+func (f formState) leavesText(key string) bool {
+	switch {
+	case f.field == fieldClient && f.clientCustom() && len(f.clients) > 0,
+		f.field == fieldPrinter && f.printerAt == printerNamed:
+		return key == "left" && f.inputs[f.field].Position() == 0
+	}
+	return false
 }
 
 // textValue returns a pointer to the string a text field edits.
@@ -259,6 +297,10 @@ func (f *formState) textValue(id int) *string {
 		// Only "custom…" is typed; the other choices are picked.
 		if f.clientCustom() {
 			return &f.p.Client
+		}
+	case fieldPrinter:
+		if f.printerAt == printerNamed {
+			return &f.p.Printer.Name
 		}
 	case fieldSize:
 		return &f.p.Size
@@ -395,11 +437,20 @@ func (m Model) openForm(oldName string, p config.Profile) (tea.Model, tea.Cmd) {
 			f.clientAt = len(f.clients)
 		}
 	}
+	switch {
+	case p.Printer.All:
+		f.printerAt = printerAll
+	case p.Printer.Name != "":
+		f.printerAt = printerNamed
+	}
 	for id := range fieldCount {
 		v := f.textValue(id)
 		if id == fieldClient {
 			// The input exists whatever the choice, for "custom…".
 			v = &custom
+		}
+		if id == fieldPrinter {
+			v = &p.Printer.Name
 		}
 		if v != nil {
 			f.inputs[id] = m.newInput(*v, id == fieldPassword)
@@ -422,6 +473,8 @@ func (f formState) textFocused() bool {
 		return true
 	case fieldClient:
 		return f.clientCustom()
+	case fieldPrinter:
+		return f.printerAt == printerNamed
 	default:
 		return false
 	}
@@ -470,8 +523,12 @@ func (m Model) handleFormKey(msg tea.Msg, key string) (tea.Model, tea.Cmd) {
 	case "down":
 		f.step(1, false)
 	default:
-		if f.clientLeavesText(key) {
-			f.setClientChoice(f.clientAt - 1)
+		if f.leavesText(key) {
+			if f.field == fieldPrinter {
+				f.setPrinterChoice(prevChoice(printerChoices, f.printerAt))
+			} else {
+				f.setClientChoice(f.clientAt - 1)
+			}
 			break
 		}
 		if f.textFocused() {
@@ -509,6 +566,8 @@ func (m Model) handleFormKey(msg tea.Msg, key string) (tea.Model, tea.Cmd) {
 				f.p.Scale = prevChoice(scaleChoices, f.p.Scale)
 			case fieldClient:
 				f.setClientChoice(f.clientAt - 1)
+			case fieldPrinter:
+				f.setPrinterChoice(prevChoice(printerChoices, f.printerAt))
 			}
 		case "right", "l":
 			switch f.field {
@@ -516,6 +575,8 @@ func (m Model) handleFormKey(msg tea.Msg, key string) (tea.Model, tea.Cmd) {
 				f.p.Scale = nextChoice(scaleChoices, f.p.Scale)
 			case fieldClient:
 				f.setClientChoice(f.clientAt + 1)
+			case fieldPrinter:
+				f.setPrinterChoice(nextChoice(printerChoices, f.printerAt))
 			}
 		}
 	}
@@ -630,6 +691,8 @@ func (f formState) emptyHint(id int) string {
 		return "optional"
 	case fieldSize:
 		return "client default"
+	case fieldPrinter:
+		return "printer name"
 	case fieldPassword:
 		if f.oldName == "" {
 			return "type to save in the keyring"
@@ -655,6 +718,8 @@ func (m *Model) toggleFormField(f *formState) {
 		}
 	case fieldClipboard:
 		f.p.Clipboard = !f.p.Clipboard
+	case fieldPrinter:
+		f.setPrinterChoice(nextChoice(printerChoices, f.printerAt))
 	case fieldShareHome:
 		f.p.ShareHome = !f.p.ShareHome
 	case fieldShareAdd:
@@ -696,7 +761,13 @@ func (m Model) saveForm() (tea.Model, tea.Cmd) {
 	// Trim before saving rather than after: SaveProfile trims its own copy,
 	// so the form was left holding " work " and selected a profile by a name
 	// that no longer existed.
-	trim(&f.p.Name, &f.p.Host, &f.p.User, &f.p.Domain, &f.p.Client, &f.p.Size)
+	trim(&f.p.Name, &f.p.Host, &f.p.User, &f.p.Domain, &f.p.Client, &f.p.Size, &f.p.Printer.Name)
+	if f.printerAt == printerNamed && f.p.Printer.Name == "" {
+		f.err, f.errField = "type the printer's name, or choose off or all", fieldPrinter
+		f.focus(fieldPrinter)
+		m.form = f
+		return m, nil
+	}
 	// A typed password is stored, an empty one leaves the keyring as it is,
 	// and the forget switch clears it. editText and toggleFormField keep the
 	// first and last of those from being asked for at once.

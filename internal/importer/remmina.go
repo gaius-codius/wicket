@@ -106,8 +106,20 @@ func ParseRemmina(data []byte, sourceName string) (config.Import, Skip, error) {
 	}
 	var refused []config.DroppedShare
 	p.Shares, refused = remminaShares(vals["sharefolder"], vals["drive"])
+	if on, ok := keyFileBool(vals["shareprinter"]); ok && on {
+		// Remmina shares only the printers printer_overrides lists, when it
+		// lists any, so all of them would be more than the file shared.
+		if strings.TrimSpace(vals["printer_overrides"]) == "" {
+			p.Printer.All = true
+		} else {
+			refused = append(refused, config.DroppedShare{Printer: true, Reason: printerOverridesReason})
+		}
+	}
 	return config.Import{Profile: p, Refused: refused}, Skip{}, nil
 }
+
+// printerOverridesReason is why an import leaves the printer off.
+const printerOverridesReason = "the file shares only the printers in printer_overrides; choose one in wicket"
 
 // keyFileBool reads a Remmina flag, which it writes as 0 or 1; GKeyFile's
 // true and false are read too. ok is false when the key is missing or holds

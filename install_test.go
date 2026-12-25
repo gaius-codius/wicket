@@ -1041,23 +1041,28 @@ func TestInstallStopsOnSignal(t *testing.T) {
 func TestInstallStopsWhileVersionCheckHangs(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name   string
-		body   string // %q is the file to create once it runs
-		within time.Duration
+		name string
+		body string // %[1]q is the file to create once it runs
+		// told says the body creates %[2]q when it gets TERM. One killed
+		// outright, or only after the grace period, does not.
+		told bool
 	}{
-		{"hangs", ": >%q\nexec sleep 30", time.Second},
-		// A 2 s grace period, and slack for a loaded machine.
-		{"ignores TERM", "trap '' TERM\n: >%q\nexec sleep 30", 5 * time.Second},
-		{"wrapper of one that ignores TERM", "/bin/sh -c \"trap '' TERM; : >%q; exec sleep 30\" &\nwait", 5 * time.Second},
+		{"hangs", ": >%[1]q\nexec sleep 30", false},
+		{"acts on TERM", "trap ': >%[2]q; exit 0' TERM\n: >%[1]q\nwhile :; do sleep 0.1; done", true},
+		{"ignores TERM", "trap '' TERM\n: >%[1]q\nexec sleep 30", false},
+		{"wrapper of one that ignores TERM", "/bin/sh -c \"trap '' TERM; : >%[1]q; exec sleep 30\" &\nwait", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			needPgrep(t)
 			r := newRelease(t, "curl")
 			in := newInstaller(t, r, "curl")
-			started := filepath.Join(in.dir, "version-started")
-			writeScript(t, filepath.Join(in.bindir, "wicket"), fmt.Sprintf(tc.body, started))
-			in.signalDuring(t, appears(t, started), signal{sig: syscall.SIGTERM, code: 143, within: tc.within})
+			started, told := filepath.Join(in.dir, "version-started"), filepath.Join(in.dir, "told-term")
+			writeScript(t, filepath.Join(in.bindir, "wicket"), fmt.Sprintf(tc.body, started, told))
+			in.signalDuring(t, appears(t, started), signal{sig: syscall.SIGTERM, code: 143})
+			if _, err := os.Stat(told); tc.told && err != nil {
+				t.Errorf("the command was not sent TERM before KILL: %v", err)
+			}
 			in.checkNothingLeft(t)
 		})
 	}
@@ -1148,7 +1153,7 @@ fi
 exit $s`, mustLookPath(t, "pgrep"), listed))
 			if tc.name == "stop" {
 				r.set(func() { r.stall = tag + "/" + asset + ".tar.gz" })
-				in.signalDuring(t, r.stalled, signal{sig: syscall.SIGTERM, code: 143, within: 5 * time.Second})
+				in.signalDuring(t, r.stalled, signal{sig: syscall.SIGTERM, code: 143})
 			} else {
 				in.script(t, "xfreerdp", "echo 'This is FreeRDP version 2.11.7 (n/a)'")
 				out, code := in.run(t)
@@ -1184,18 +1189,19 @@ type signal struct {
 	code int
 	// group sends sig to install.sh's process group, as a terminal does.
 	group bool
-	// within is how long install.sh has to exit; zero means a second.
-	within time.Duration
 }
+
+// stopWithin is how long install.sh has to exit after a signal. Stopping
+// takes it well under a second, but it runs pgrep for each process it stops,
+// which reads the whole process table, and waits up to 3 s for what it
+// started when init does not reap. It has to be shorter than the 30 s the
+// commands here sleep, or a script that waits for them would pass.
+const stopWithin = 20 * time.Second
 
 // signalDuring starts install.sh, sends s.sig once ready is closed, and
 // wants it to exit with s.code in time.
 func (in *installer) signalDuring(t *testing.T, ready <-chan struct{}, s signal) {
 	t.Helper()
-	within := s.within
-	if within == 0 {
-		within = time.Second
-	}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	cmd, out := in.command(ctx, t)
@@ -1227,9 +1233,9 @@ func (in *installer) signalDuring(t *testing.T, ready <-chan struct{}, s signal)
 		if !errors.As(err, &exit) || exit.ExitCode() != s.code {
 			t.Errorf("after %v: %v, want exit status %d\n%s", s.sig, err, s.code, out)
 		}
-	case <-time.After(within):
+	case <-time.After(stopWithin):
 		cancel()
 		err := <-done
-		t.Errorf("install.sh still running %v after %v: %v\n%s", within, s.sig, err, out)
+		t.Errorf("install.sh still running %v after %v: %v\n%s", stopWithin, s.sig, err, out)
 	}
 }

@@ -84,7 +84,7 @@ func StopLeakedClients(tag string, grace time.Duration) []string {
 	}
 	var leaked []string
 	for _, pid := range pids {
-		leaked = append(leaked, fmt.Sprintf("pid %d: %s", pid, fakeEnv(pid)))
+		leaked = append(leaked, fmt.Sprintf("pid %d: %s %s", pid, commandLine(pid), fakeEnv(pid)))
 		if pgid, err := syscall.Getpgid(pid); err == nil && pgid > 1 && pgid != syscall.Getpgrp() {
 			_ = syscall.Kill(-pgid, syscall.SIGKILL)
 		}
@@ -116,6 +116,12 @@ func fakeClients(tag string) []int {
 		pids = append(pids, pid)
 	}
 	return pids
+}
+
+// commandLine is what pid runs, for a report of a leak.
+func commandLine(pid int) string {
+	b, _ := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")
+	return strconv.Quote(strings.TrimSpace(strings.ReplaceAll(string(b), "\x00", " ")))
 }
 
 // fakeEnv is the FAKERDP_ settings pid was started with, which say which

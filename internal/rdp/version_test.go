@@ -175,13 +175,16 @@ exit 0`)
 // Cancelling the context stops a hanging client and everything it started.
 func TestFreeRDPMajorContext_CancelStopsTheGroup(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "pid")
-	path := fakeClient(t, `echo $$ > `+pidFile+`
-sh -c 'sleep 30' &
+	// The pid comes last: once it is there, so is the helper to stop.
+	path := fakeClient(t, `sh -c 'sleep 30' &
+echo $$ > `+pidFile+`
 sleep 30`)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
 	go func() {
-		for {
-			if _, err := os.Stat(pidFile); err == nil {
+		for ctx.Err() == nil {
+			// The shell makes the file before it writes the pid to it.
+			if fi, err := os.Stat(pidFile); err == nil && fi.Size() > 0 {
 				cancel()
 				return
 			}

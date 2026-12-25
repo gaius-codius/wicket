@@ -45,6 +45,7 @@ size = "1600x900"
 fullscreen = true
 multimon = true
 clipboard = false
+admin = true
 shares = [{ path = %q }, { path = %q, name = "docs" }]
 `, filepath.Join(shareDir, "plain"), filepath.Join(shareDir, "docs")))
 	t.Setenv("WICKET_CONFIG", cfgPath)

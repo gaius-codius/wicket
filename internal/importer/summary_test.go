@@ -45,16 +45,16 @@ func TestWriteSummary_NoNoticeWhenEveryUserSet(t *testing.T) {
 	}
 }
 
-// A dry run shows what an import carried over: the clipboard when it is off,
-// and each shared folder with its name.
+// A dry run shows what an import carried over: the admin session when it is
+// on, the clipboard when it is off, and each shared folder with its name.
 func TestWriteSummary_ClipboardAndShares(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
 	WriteSummary(&buf, []config.Profile{{
-		Name: "files", User: "bob",
+		Name: "files", User: "bob", Admin: true,
 		Shares: []config.Share{{Path: "/tmp/a"}, {Path: "~/docs", Name: "docs"}},
 	}}, nil, nil)
-	want := `imported 1: files (bob; clipboard off; share "/tmp/a"; share "~/docs" as docs)` + "\n"
+	want := `imported 1: files (bob; admin session; clipboard off; share "/tmp/a"; share "~/docs" as docs)` + "\n"
 	if !strings.Contains(buf.String(), want) {
 		t.Fatalf("got %q, want %q", buf.String(), want)
 	}

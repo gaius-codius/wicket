@@ -210,6 +210,9 @@ func profileFromTable(m map[string]any) (Profile, error) {
 	if err := assignBool(m, "share_home", &p.ShareHome); err != nil {
 		return Profile{}, err
 	}
+	if err := assignBool(m, "admin", &p.Admin); err != nil {
+		return Profile{}, err
+	}
 	if err := assignShares(m, &p); err != nil {
 		return Profile{}, err
 	}
@@ -430,6 +433,7 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 		"multimon":   {p.Multimon, false},
 		"clipboard":  {p.Clipboard, DefaultClipboard},
 		"share_home": {p.ShareHome, false},
+		"admin":      {p.Admin, false},
 	} {
 		if v.val == v.def {
 			delete(out, key)

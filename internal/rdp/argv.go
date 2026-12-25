@@ -36,6 +36,9 @@ func BuildCheckedPlan(p config.Profile, checked config.CheckedShares) (Plan, err
 	if p.Domain != "" {
 		args = append(args, "/d:"+p.Domain)
 	}
+	if p.Admin {
+		args = append(args, "/admin")
+	}
 	if size := strings.TrimSpace(p.Size); size != "" {
 		// A hand-edited config can hold padding that validation tolerates;
 		// FreeRDP would take the spaces as part of the value. Validation also

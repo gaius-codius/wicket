@@ -1,0 +1,6 @@
+[remmina]
+name=admin
+protocol=RDP
+server=admin.example
+username=alice
+console=1

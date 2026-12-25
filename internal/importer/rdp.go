@@ -61,6 +61,13 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 	p.Name = name
 	p.Host = withPort(strings.TrimSpace(vals["full address"]), vals["server port"])
 	p.User, p.Domain = splitAccount(vals["username"], vals["domain"])
+	// connect to console is the older name of administrative session, which
+	// wins when a file has both, as FreeRDP reads them.
+	for _, key := range []string{"connect to console", "administrative session"} {
+		if on, ok := rdpFlag(vals[key]); ok {
+			p.Admin = on
+		}
+	}
 	if sm, ok := vals["screen mode id"]; ok {
 		if n, err := strconv.Atoi(strings.TrimSpace(sm)); err == nil && n == 2 {
 			p.Fullscreen = true

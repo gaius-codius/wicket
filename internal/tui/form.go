@@ -31,6 +31,7 @@ const (
 	fieldPassword
 	fieldForget
 	fieldClient
+	fieldAdmin
 	fieldCount
 )
 
@@ -128,6 +129,11 @@ var fieldSpecs = [fieldCount]fieldSpec{
 		key:   "client",
 		help:  "`←/→` to choose.",
 	},
+	fieldAdmin: {
+		label: "admin session",
+		key:   "admin",
+		help:  "The server's admin (console) session. `space` switches.",
+	},
 }
 
 // fieldForKey returns the field a validation error names.
@@ -153,7 +159,7 @@ var formSections = []formSection{
 	{"DISPLAY", []int{fieldSize, fieldFullscreen, fieldMultimon, fieldDynamic, fieldScale}},
 	{"SHARING", []int{fieldClipboard, fieldShareHome, fieldShareAdd}},
 	{"PASSWORD", []int{fieldPassword, fieldForget}},
-	{"ADVANCED", []int{fieldClient}},
+	{"ADVANCED", []int{fieldClient, fieldAdmin}},
 }
 
 type formState struct {
@@ -659,6 +665,8 @@ func (m *Model) toggleFormField(f *formState) {
 		f.p.Scale = nextChoice(scaleChoices, f.p.Scale)
 	case fieldClient:
 		f.setClientChoice(f.clientAt + 1)
+	case fieldAdmin:
+		f.p.Admin = !f.p.Admin
 	case fieldForget:
 		f.forget = !f.forget
 		if f.forget {

@@ -22,8 +22,8 @@ type Omission struct {
 
 // RDP is p as the text of a Microsoft .rdp file, with the settings it could
 // not write. It writes only what Windows Remote Desktop and FreeRDP both read
-// and wicket's importer reads back: the host, the account, the display, the
-// clipboard and the shared folders. A profile holds no password, and RDP
+// and wicket's importer reads back: the host, the account, the admin session, the
+// display, the clipboard and the shared folders. A profile holds no password, and RDP
 // writes neither the profile's id nor its client: the id names its keyring
 // entry, which another machine does not have.
 func RDP(p config.Profile) (string, []Omission) {
@@ -46,6 +46,7 @@ func RDP(p config.Profile) (string, []Omission) {
 	if p.Domain != "" {
 		line("domain", "s", p.Domain)
 	}
+	line("administrative session", "i", flag(p.Admin))
 	// Multimon is full screen across every monitor; a loaded config already
 	// has Fullscreen on beside it, but the file must not rely on that.
 	fullscreen := p.Fullscreen || p.Multimon

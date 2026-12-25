@@ -101,6 +101,9 @@ func ParseRemmina(data []byte, sourceName string) (config.Import, Skip, error) {
 	if off, ok := keyFileBool(vals["disableclipboard"]); ok {
 		p.Clipboard = !off
 	}
+	if on, ok := keyFileBool(vals["console"]); ok {
+		p.Admin = on
+	}
 	var refused []config.DroppedShare
 	p.Shares, refused = remminaShares(vals["sharefolder"], vals["drive"])
 	return config.Import{Profile: p, Refused: refused}, Skip{}, nil

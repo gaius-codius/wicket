@@ -361,11 +361,11 @@ func TestForm_ArrowKeysMoveFields(t *testing.T) {
 	if h.m.form.field != fieldMultimon {
 		t.Fatalf("after 6 downs: %d", h.m.form.field)
 	}
-	h.m = press(h.m, "down", "down", "down", "down", "down", "down", "down")
-	if h.m.form.field != fieldClient {
+	h.m = press(h.m, "down", "down", "down", "down", "down", "down", "down", "down", "down")
+	if h.m.form.field != fieldAdmin {
 		t.Fatalf("down past last field should stop at last: %d", h.m.form.field)
 	}
-	h.m = press(h.m, "up")
+	h.m = press(h.m, "up", "up")
 	if h.m.form.field != fieldPassword {
 		t.Fatalf("up: %d", h.m.form.field)
 	}
@@ -545,7 +545,7 @@ func TestForm_TabFollowsTheSections(t *testing.T) {
 	want := []int{
 		fieldName, fieldHost, fieldUser, fieldDomain, fieldSize, fieldFullscreen,
 		fieldMultimon, fieldDynamic, fieldScale, fieldClipboard, fieldShareHome, fieldShareAdd,
-		fieldPassword, fieldForget, fieldClient,
+		fieldPassword, fieldForget, fieldClient, fieldAdmin,
 	}
 	for i, id := range want {
 		if m.form.field != id {
@@ -564,7 +564,7 @@ func TestForm_TabFollowsTheSections(t *testing.T) {
 		"CONNECTION", "name:", "host:", "user:", "domain:", "DISPLAY", "size:",
 		"fullscreen:", "all monitors:", "dynamic resolution:", "scale:", "SHARING", "clipboard:",
 		"home folder:", "add folder:", "PASSWORD", "  password:", "forget password:",
-		"ADVANCED", "client:",
+		"ADVANCED", "client:", "admin session:",
 	} {
 		i := strings.Index(out, s)
 		if i <= at {
@@ -735,6 +735,7 @@ func TestForm_MultimonAndFullscreenMoveTogether(t *testing.T) {
 	}{
 		{fieldClipboard, func(p config.Profile) bool { return p.Clipboard }},
 		{fieldShareHome, func(p config.Profile) bool { return p.ShareHome }},
+		{fieldAdmin, func(p config.Profile) bool { return p.Admin }},
 	} {
 		h.m = focusField(t, h.m, tc.id)
 		before := h.m.form.p
@@ -755,7 +756,7 @@ func TestForm_MultimonAndFullscreenMoveTogether(t *testing.T) {
 func TestForm_SharingSaves(t *testing.T) {
 	h := newHarness(t, fixtureTOML("work", "h", "u"), secret.NewMemory())
 	h.m = press(h.m, "e")
-	for _, id := range []int{fieldMultimon, fieldClipboard, fieldShareHome} {
+	for _, id := range []int{fieldMultimon, fieldClipboard, fieldShareHome, fieldAdmin} {
 		h.m = focusField(t, h.m, id)
 		h.m = press(h.m, "space")
 	}
@@ -764,7 +765,7 @@ func TestForm_SharingSaves(t *testing.T) {
 		t.Fatalf("save failed: %s", h.m.form.err)
 	}
 	got, _ := h.m.app.Cfg.Profile("work")
-	if !got.Multimon || !got.Fullscreen || got.Clipboard || !got.ShareHome {
+	if !got.Multimon || !got.Fullscreen || got.Clipboard || !got.ShareHome || !got.Admin {
 		t.Fatalf("saved %+v", got)
 	}
 }
@@ -785,6 +786,7 @@ dynamic_resolution = false
 scale = 140
 clipboard = false
 share_home = true
+admin = true
 notes = "about the original"
 `
 

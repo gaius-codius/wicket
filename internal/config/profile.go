@@ -51,6 +51,9 @@ type Profile struct {
 	// ShareHome offers the whole local home folder, read-write, to the
 	// remote machine as a drive.
 	ShareHome bool
+	// Admin asks a Windows server for its administrative session, once
+	// called the console session.
+	Admin bool
 	// Shares are specific local folders offered as named drives. Empty means
 	// none beyond ShareHome.
 	Shares []Share

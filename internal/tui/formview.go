@@ -283,6 +283,8 @@ func (m *Model) formValue(id, width int) string {
 			return m.styles.muted.Render(truncate("none yet", width))
 		}
 		return m.styles.muted.Render(truncate(shareCountLabel(n)+" — enter to add", width))
+	case fieldAdmin:
+		return m.onOff(f.p.Admin, width)
 	case fieldForget:
 		return m.onOff(f.forget, width)
 	case fieldScale:

@@ -444,8 +444,9 @@ func (m Model) detailLine(d detail, width int) string {
 // details lists the selected profile's fields. The host and last-used time
 // are left out when the row already shows them. The password line comes
 // after everything a profile always has, so a short card drops it first; only
-// a sharing line comes later, and only when the profile has changed what it
-// shares, so a card that fitted before still does.
+// a session and a sharing line come later, and only when the profile asks for
+// the admin session or has changed what it shares, so a card that fitted
+// before still does.
 func (m Model) details(p config.Profile, withHost, withLast bool) []detail {
 	var ds []detail
 	if withHost {
@@ -467,11 +468,11 @@ func (m Model) details(p config.Profile, withHost, withLast bool) []detail {
 	if p.Client != "" && p.Client != config.DefaultClient {
 		ds = append(ds, detail{key: "client", value: p.Client})
 	}
+	text, st := m.presenceLine(p)
+	ds = append(ds, detail{key: "password", value: text, style: &st})
 	if p.Admin {
 		ds = append(ds, detail{key: "session", value: "admin"})
 	}
-	text, st := m.presenceLine(p)
-	ds = append(ds, detail{key: "password", value: text, style: &st})
 	if p.Clipboard != config.DefaultClipboard || p.ShareHome || len(p.Shares) > 0 {
 		ds = append(ds, detail{key: "sharing", value: sharingLine(p)})
 	}

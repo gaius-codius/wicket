@@ -4,3 +4,4 @@ protocol=RDP
 server=desk.local
 username=sam
 viewmode=1
+console=0

@@ -414,7 +414,12 @@ func TestDetails_SessionOnlyWhenAdmin(t *testing.T) {
 	for _, admin := range []bool{false, true} {
 		p := config.Profile{Name: "n", Host: "h", User: "u", Client: config.DefaultClient, Scale: 100, Clipboard: true, Admin: admin}
 		ds := h.m.details(p, true, true)
-		if got := slices.ContainsFunc(ds, func(d detail) bool { return d.key == "session" && d.value == "admin" }); got != admin {
+		// It comes after the password, so a short card keeps that line.
+		want := "password"
+		if admin {
+			want = "session"
+		}
+		if last := ds[len(ds)-1]; last.key != want || admin && (last.value != "admin" || ds[len(ds)-2].key != "password") {
 			t.Errorf("admin %v: details %v", admin, ds)
 		}
 	}

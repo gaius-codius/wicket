@@ -117,8 +117,8 @@ Press `?` in the TUI for keys and field help.
 files into wicket profiles; `wicket export rdp` writes them back out (see
 below). There is no sync.
 A turned-off clipboard, all monitors (`use multimon`), the admin session
-(`administrative session`, or `console` in Remmina) and shared folders come
-across. "All drives" (`*`,
+(`administrative session` or the older `connect to console`, and `console` in
+Remmina) and shared folders come across. "All drives" (`*`,
 `DynamicDrives` in an `.rdp` file), Windows drive letters, the home folder
 (`%`, `~`), any folder that holds it, such as `/home` or `/`, and anything
 under `/proc` do not, nor does a folder with a link in it that leads to one

@@ -566,7 +566,10 @@ func (a *App) Wait(s *Session) ConnectResult {
 	if l == nil {
 		l = &rdp.Launcher{}
 	}
-	res := ConnectResult{Class: cl, Outcome: out, NoPrinting: l.LacksPrinting(s.profile, out)}
+	// The context the keyring uses ends with Wicket, and so does this.
+	ctx, cancel := a.keyringContext(0)
+	defer cancel()
+	res := ConnectResult{Class: cl, Outcome: out, NoPrinting: l.LacksPrinting(ctx, s.profile, out)}
 	if s.output != nil {
 		res.Output = s.output.Bytes()
 	}

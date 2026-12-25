@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gaius-codius/wicket/internal/config"
+	"github.com/gaius-codius/wicket/internal/rdp"
 	"github.com/gaius-codius/wicket/internal/secret"
 )
 
@@ -97,18 +98,21 @@ func TestForm_PrinterNameProblemsStayOnTheRow(t *testing.T) {
 func TestConnect_NoPrintingSupport(t *testing.T) {
 	for _, tc := range []struct {
 		name, printer, build string
+		exit                 string
 		secs                 int64
 		view                 view
 		want                 string
 	}{
-		{"short", "printer = true\n", "WITH_CUPS=OFF", 1, viewRetry, noPrintingAction},
-		{"long", "printer = \"Office\"\n", "WITH_CUPS=OFF", 9, viewList, "has no printing support: turn the printer off"},
-		{"short, can print", "printer = true\n", "WITH_CUPS=ON", 1, viewRetry, ""},
-		{"long, no printer", "", "WITH_CUPS=OFF", 9, viewList, ""},
+		{"short", "printer = true\n", "WITH_CUPS=OFF", "0", 1, viewRetry, noPrintingAction},
+		{"long", "printer = \"Office\"\n", "WITH_CUPS=OFF", "0", 9, viewList, "has no printing support: turn the printer off"},
+		{"long, before 3.33", "printer = true\n", "WITH_CUPS=OFF", "131", 9, viewRetry, noPrintingAction},
+		{"short, can print", "printer = true\n", "WITH_CUPS=ON", "0", 1, viewRetry, ""},
+		{"long, no printer", "", "WITH_CUPS=OFF", "0", 9, viewList, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_ = withFakeRDP(t)
 			t.Setenv("FAKERDP_BUILDCONFIG", tc.build)
+			t.Setenv("FAKERDP_EXIT", tc.exit)
 			store := secret.NewMemory()
 			h := newHarness(t, fixtureTOML("work", "h", "u")+tc.printer, store)
 			p, _ := h.m.app.Cfg.Profile("work")
@@ -126,5 +130,18 @@ func TestConnect_NoPrintingSupport(t *testing.T) {
 				t.Error("the status line does not mark it as a problem")
 			}
 		})
+	}
+}
+
+// A session the user stopped did not end because of the printer.
+func TestConnect_StoppedSessionDoesNotBlameThePrinter(t *testing.T) {
+	h := newHarness(t, fixtureTOML("work", "h", "u")+"printer = true\n", secret.NewMemory())
+	p, _ := h.m.app.Cfg.Profile("work")
+	pw := mustPassword(t, sentinel)
+	h.m.session = &sessionState{id: 1, profile: p, held: &pw, stopping: 1}
+	h.m.view = viewSession
+	h.m, _ = act(h.m, sessionEndedMsg{id: 1, cr: ConnectResult{Class: rdp.ClassEnded, NoPrinting: true}})
+	if h.m.view != viewList || !strings.Contains(h.m.status, "session stopped") || strings.Contains(h.m.status, "print") {
+		t.Fatalf("view %v, status %q", h.m.view, h.m.status)
 	}
 }

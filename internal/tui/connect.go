@@ -170,8 +170,8 @@ func (m Model) applyConnect(p config.Profile, cred rdp.Credential, keepUseOnce b
 		}
 		m.retry.fullscreen, m.retry.fullscreenWhy = m.app.fullscreenHint(p, cr.Outcome)
 		if cr.NoPrinting {
-			// It is only set for a session that came up, and the fullscreen
-			// hint for one that never did.
+			// The fullscreen hint comes with another exit code, so the two
+			// never compete for the slot.
 			m.retry.fullscreen, m.retry.fullscreenWhy = noPrintingAction, noPrintingWhy
 		}
 		m.retry.certificate = cr.Class == rdp.ClassFailed && cr.Outcome.MaybeCertificate()

@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"golang.org/x/term"
 
@@ -126,7 +128,10 @@ func runConnect(args []string, stdout, stderr io.Writer) int {
 	if out.MaybeCertificate() && launcher.Terminal == nil {
 		fmt.Fprintf(stderr, "%s: TLS connection failed. If the server's certificate is new or has changed, run `wicket connect %s` in the foreground of a terminal, with its output on the terminal: FreeRDP shows the certificate there and asks before trusting it.\n", plan.Client, shellQuote(name))
 	}
-	if launcher.LacksPrinting(p, out) {
+	// The session no longer takes the signals, so they stop this question.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	if launcher.LacksPrinting(ctx, p, out) {
 		fmt.Fprintf(stderr, "%s: this FreeRDP was built without printing support (CUPS), which is probably why the session ended. Turn the profile's printer off, or install a build that has it.\n", plan.Client)
 	}
 	return out.ExitStatus()

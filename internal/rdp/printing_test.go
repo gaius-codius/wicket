@@ -34,7 +34,7 @@ func TestLacksPrinting_BuildConfig(t *testing.T) {
 	} {
 		printingClient(t, ClientX11, out)
 		p := config.Profile{Client: ClientX11, Printer: config.Printer{All: true}}
-		if got := (&Launcher{}).LacksPrinting(p, Outcome{Client: ClientX11}); got != want {
+		if got := (&Launcher{}).LacksPrinting(t.Context(), p, Outcome{Client: ClientX11}); got != want {
 			t.Errorf("%q: %v, want %v", out, got, want)
 		}
 	}
@@ -42,7 +42,7 @@ func TestLacksPrinting_BuildConfig(t *testing.T) {
 
 // Only a session the printer could have ended is put down to it.
 func TestLacksPrinting_OnlyWhenThePrinterMayBeToBlame(t *testing.T) {
-	for _, name := range []string{ClientSDL, "myrdp"} {
+	for _, name := range []string{ClientSDL, ClientX11, "myrdp"} {
 		printingClient(t, name, "WITH_CUPS=OFF")
 		all := config.Printer{All: true}
 		for _, tc := range []struct {
@@ -54,6 +54,7 @@ func TestLacksPrinting_OnlyWhenThePrinterMayBeToBlame(t *testing.T) {
 			{"plain end", all, Outcome{}, true},
 			{"one printer", config.Printer{Name: "Office"}, Outcome{}, true},
 			{"ended by the server", all, Outcome{ExitCode: 12}, true},
+			{"lost, as the SDL client before 3.33 says it", all, Outcome{ExitCode: 131}, name == ClientSDL},
 			{"no printer", config.Printer{}, Outcome{}, false},
 			{"never connected", all, Outcome{ExitCode: 140}, false},
 			{"never started", all, Outcome{StartErr: errors.New("no")}, false},
@@ -62,8 +63,8 @@ func TestLacksPrinting_OnlyWhenThePrinterMayBeToBlame(t *testing.T) {
 		} {
 			tc.o.Client = name
 			p := config.Profile{Client: name, Printer: tc.printer}
-			want := tc.want && name == ClientSDL
-			if got := (&Launcher{}).LacksPrinting(p, tc.o); got != want {
+			want := tc.want && name != "myrdp"
+			if got := (&Launcher{}).LacksPrinting(t.Context(), p, tc.o); got != want {
 				t.Errorf("%s, %s: %v, want %v", name, tc.what, got, want)
 			}
 		}

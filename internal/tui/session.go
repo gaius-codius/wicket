@@ -149,6 +149,7 @@ func (m Model) handleSessionEnded(msg sessionEndedMsg) (tea.Model, tea.Cmd) {
 		// failure to offer a retry for.
 		cr.Class = rdp.ClassEnded
 		cr.Status = "session stopped"
+		cr.NoPrinting = false
 	}
 	cred := *ss.held
 	ss.held.Clear()

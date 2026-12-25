@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -313,18 +314,21 @@ func connectOnTerminal(t *testing.T, home, answer string) (int, string) {
 func TestConnect_NoPrintingSupport(t *testing.T) {
 	for _, tc := range []struct {
 		name, printer, build string
+		exit                 int
 		want                 bool
 	}{
-		{"cannot print", "printer = true\n", "WITH_CUPS=OFF", true},
-		{"can print", "printer = true\n", "WITH_CUPS=ON", false},
-		{"no printer", "", "WITH_CUPS=OFF", false},
+		{"cannot print", "printer = true\n", "WITH_CUPS=OFF", 0, true},
+		{"cannot print, before 3.33", "printer = true\n", "WITH_CUPS=OFF", 131, true},
+		{"can print", "printer = true\n", "WITH_CUPS=ON", 0, false},
+		{"no printer", "", "WITH_CUPS=OFF", 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			certConnectSetup(t, validTOML()+tc.printer, cliNewCert)
 			useStoredPassword(t, "pw")
 			t.Setenv("FAKERDP_BUILDCONFIG", tc.build)
+			t.Setenv("FAKERDP_EXIT", strconv.Itoa(tc.exit))
 			got := runCLI(t, []string{"connect", "work"})
-			if got.code != 0 {
+			if got.code != tc.exit {
 				t.Fatalf("exit %d, stderr %q", got.code, got.stderr)
 			}
 			if said := strings.Contains(got.stderr, "built without printing support") && strings.Contains(got.stderr, "printer off"); said != tc.want {

@@ -178,7 +178,7 @@ func TestForm_RowsNeverWrap(t *testing.T) {
 					body := strings.Split(m.viewForm(lo), "\n")
 					if len(body) > max(lo.Budget, 1) {
 						t.Fatalf("%dx%d %q, %s focused: %d lines for a %d-line budget:\n%s",
-							w, h, key, formLabels[id], len(body), lo.Budget, stripANSI(m.render()))
+							w, h, key, fieldSpecs[id].label, len(body), lo.Budget, stripANSI(m.render()))
 					}
 					for i, ln := range body {
 						if got := lipgloss.Width(ln); got > lo.Inner {
@@ -188,7 +188,7 @@ func TestForm_RowsNeverWrap(t *testing.T) {
 					}
 					if !focusedRowShown(body, id, lo.Inner) {
 						t.Fatalf("%dx%d %q: focused field %q is not on screen:\n%s",
-							w, h, key, formLabels[id], stripANSI(m.render()))
+							w, h, key, fieldSpecs[id].label, stripANSI(m.render()))
 					}
 				}
 			}
@@ -200,7 +200,7 @@ func TestForm_RowsNeverWrap(t *testing.T) {
 // bar on it.
 func focusedRowShown(body []string, id, inner int) bool {
 	labelW, _ := formColumns(inner)
-	want := "▌ " + truncate(formLabels[id]+":", labelW)
+	want := "▌ " + truncate(fieldSpecs[id].label+":", labelW)
 	for _, ln := range body {
 		if strings.HasPrefix(stripANSI(ln), want) {
 			return true
@@ -244,9 +244,9 @@ func TestForm_ScrollsToTheFocusedField(t *testing.T) {
 		for _, id := range m.form.fields() {
 			m = focusField(t, m, id)
 			out := stripANSI(m.render())
-			label := truncate(formLabels[id]+":", len(formLabels[id])+1)
+			label := truncate(fieldSpecs[id].label+":", len(fieldSpecs[id].label)+1)
 			if !strings.Contains(out, label) {
-				t.Fatalf("%q: field %q not on screen at 80x14:\n%s", key, formLabels[id], out)
+				t.Fatalf("%q: field %q not on screen at 80x14:\n%s", key, fieldSpecs[id].label, out)
 			}
 		}
 	}

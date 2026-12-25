@@ -465,14 +465,13 @@ func orderKeys(keys []string) []string {
 	return out
 }
 
-// formatValue writes v as TOML, the way the encoder would. Wicket sets
-// strings, booleans, integers, lists of integers, and the shares array of
-// inline tables. A share kept from a hand-edited file may hold other lists.
+// formatValue writes v on one line as TOML, the way the encoder would, so a
+// patch can replace a value in place. Wicket sets strings, booleans,
+// integers, lists of integers, and the shares array of inline tables. A share
+// kept from a hand-edited file may hold any other TOML value.
 func formatValue(v any) (string, error) {
-	switch x := v.(type) {
-	case string, bool, int64, int:
-	case []int:
-		return formatValue(decodedList(x))
+	switch x := decodedList(v).(type) {
+	case string, bool, int64, int, float64, time.Time:
 	case []any:
 		items := make([]string, 0, len(x))
 		for _, item := range x {
@@ -483,13 +482,13 @@ func formatValue(v any) (string, error) {
 			items = append(items, s)
 		}
 		return "[" + strings.Join(items, ", ") + "]", nil
-	case []map[string]any:
-		return formatShareArray(x)
+	case map[string]any:
+		return formatInlineTable(x)
 	default:
 		return "", errLayout
 	}
 	var buf bytes.Buffer
-	if err := toml.NewEncoder(&buf).Encode(map[string]any{"v": v}); err != nil {
+	if err := toml.NewEncoder(&buf).Encode(map[string]any{"v": fixLocalTimes(v)}); err != nil {
 		return "", err
 	}
 	out, ok := strings.CutPrefix(strings.TrimSuffix(buf.String(), "\n"), "v = ")
@@ -499,40 +498,27 @@ func formatValue(v any) (string, error) {
 	return out, nil
 }
 
-// formatShareArray writes shares as one inline array so a patch can replace
-// the value in place without rewriting the rest of the profile. A share's
-// name and path come first, then any other keys it has, by name.
-func formatShareArray(shares []map[string]any) (string, error) {
-	parts := make([]string, 0, len(shares))
-	for _, s := range shares {
-		if _, ok := s["path"].(string); !ok {
-			return "", errLayout
-		}
-		fields := make([]string, 0, len(s))
-		for _, k := range shareKeys(s) {
-			v, err := formatValue(s[k])
-			if err != nil {
-				return "", err
-			}
-			// A key kept from a hand-edited file may need quotes.
-			fields = append(fields, toml.Key{k}.String()+" = "+v)
-		}
-		parts = append(parts, "{ "+strings.Join(fields, ", ")+" }")
+// formatInlineTable writes a share, or a table inside one. A share's name and
+// path come first, then any other keys, by name.
+func formatInlineTable(table map[string]any) (string, error) {
+	if len(table) == 0 {
+		return "{}", nil
 	}
-	return "[" + strings.Join(parts, ", ") + "]", nil
-}
-
-// shareKeys is the order formatShareArray writes a share's keys in.
-func shareKeys(share map[string]any) []string {
 	var first, rest []string
-	for _, k := range slices.Sorted(maps.Keys(share)) {
+	for _, k := range slices.Sorted(maps.Keys(table)) {
+		v, err := formatValue(table[k])
+		if err != nil {
+			return "", err
+		}
+		// A key kept from a hand-edited file may need quotes.
+		field := toml.Key{k}.String() + " = " + v
 		if k == "name" || k == "path" {
-			first = append(first, k)
+			first = append(first, field)
 		} else {
-			rest = append(rest, k)
+			rest = append(rest, field)
 		}
 	}
-	return append(first, rest...)
+	return "{ " + strings.Join(append(first, rest...), ", ") + " }", nil
 }
 
 // literalString writes v the way old, the value it replaces, was written

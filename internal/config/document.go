@@ -283,9 +283,8 @@ func shareTables(v any) ([]map[string]any, error) {
 }
 
 // sharesToTOML is shares as a profile's shares value. old is the value it
-// replaces, or nil: an entry whose path and name are still in shares is kept
-// as it was, with any keys Wicket does not know. An edited entry is written
-// afresh, since nothing says which old entry it was.
+// replaces, or nil: a share that was in it keeps any keys Wicket does not
+// know. One whose path was edited is another folder, and starts afresh.
 func sharesToTOML(shares []Share, old any) []map[string]any {
 	was, err := shareTables(old)
 	if err != nil {
@@ -293,20 +292,45 @@ func sharesToTOML(shares []Share, old any) []map[string]any {
 	}
 	out := make([]map[string]any, 0, len(shares))
 	for _, s := range shares {
-		if i := slices.IndexFunc(was, func(m map[string]any) bool {
-			o, err := shareFromTable(m)
-			return err == nil && o == s
-		}); i >= 0 {
-			out = append(out, was[i])
-			continue
-		}
-		m := map[string]any{"path": s.Path}
-		if s.Name != "" {
-			m["name"] = s.Name
-		}
-		out = append(out, m)
+		out = append(out, shareToTOML(s, shares, was))
 	}
 	return out
+}
+
+// shareToTOML is s, one of shares, as a table: the entry of was it came from
+// as it stands, that entry with a new name, or a new table.
+func shareToTOML(s Share, shares []Share, was []map[string]any) map[string]any {
+	var samePath []map[string]any
+	for _, m := range was {
+		o, err := shareFromTable(m)
+		if err != nil {
+			continue
+		}
+		if o == s {
+			return m
+		}
+		if o.Path == s.Path {
+			samePath = append(samePath, m)
+		}
+	}
+	m := map[string]any{"path": s.Path}
+	// The path says which entry was renamed, unless a folder is shared
+	// under more than one name.
+	n := 0
+	for _, o := range shares {
+		if o.Path == s.Path {
+			n++
+		}
+	}
+	if n == 1 && len(samePath) == 1 {
+		m = cloneMap(samePath[0])
+	}
+	if s.Name != "" {
+		m["name"] = s.Name
+	} else {
+		delete(m, "name")
+	}
+	return m
 }
 
 func assignString(m map[string]any, key string, dst *string, trim bool) error {

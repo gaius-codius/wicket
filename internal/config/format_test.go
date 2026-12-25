@@ -265,7 +265,12 @@ func FuzzSave(f *testing.F) {
 	f.Add([]byte("profiles = [{ name = \"a\", host = \"h\", user = \"u\" }]\n"), uint8(0))
 	f.Add([]byte("[[profiles]]\nname = \"a\"\nhost = \"h\"\nuser = \"u\"\nx = \"\"\"\n[[profiles]]\n\"\"\""), uint8(0))
 	f.Add([]byte("[[profiles]]\nname = \"a\"\nhost = \"h\"\nuser = \"u\"\npassword = \"x\""), uint8(0))
-	f.Add([]byte("[[profiles]]\nname = \"a\"\nhost = \"h\"\nuser = \"u\"\nshares = [{ path = \"/srv\", \"a b\" = [1], ro = true }]\n"), uint8(0))
+	const profile = "[[profiles]]\nname = \"a\"\nhost = \"h\"\nuser = \"u\"\n"
+	for _, op := range []uint8{0, 2} {
+		f.Add([]byte(profile+"shares = [{ path = \"/srv\", \"a b\" = [1], ro = true }]\n"), op)
+		f.Add([]byte(profile+"shares = [{ path = \"/srv\", x = { y = 1.5, z = 07:32:00 }, d = 2026-01-02 }]\n"), op)
+		f.Add([]byte(profile+"shares = [{ path = \"/srv\", password = \"x\" }]\n"), op)
+	}
 	f.Fuzz(func(t *testing.T, src []byte, op uint8) {
 		d, err := parseDocument(src)
 		if err != nil {
@@ -284,6 +289,9 @@ func FuzzSave(f *testing.F) {
 			}
 			p.User += "x"
 			p.Size = "100%"
+			if op&2 != 0 {
+				p.Shares = append(p.Shares, Share{Path: "/fuzz-new"})
+			}
 			d.setProfile(0, applyProfile(d.profiles[0], p))
 			fallthrough
 		default:
@@ -294,6 +302,19 @@ func FuzzSave(f *testing.F) {
 		}
 		out, err := d.patch()
 		if err == nil && !d.matches(out) {
+			// A secret inside an inline value is beyond a line-by-line patch,
+			// and render's to catch.
+			if got, err := parseDocument(out); err == nil && len(got.warnings) > 0 {
+				full, patched, err := d.render()
+				if err != nil {
+					t.Fatal(err)
+				}
+				clean, err := parseDocument(full)
+				if err != nil || patched || len(clean.warnings) > 0 {
+					t.Fatalf("patched %v, %v; secret kept:\n%s", patched, err, full)
+				}
+				return
+			}
 			t.Fatalf("patch reads back as something else:\n%s", out)
 		}
 	})
@@ -633,8 +654,28 @@ func TestSave_SharesInPlace(t *testing.T) {
 			func(p *Profile) { p.Shares = p.Shares[1:] },
 		},
 		{
-			"share edited", "shares = [" + b + "]\n", "shares = [{ name = \"cee\", path = \"/srv/b\" }]\n",
+			"share renamed", "shares = [" + b + "]\n", "shares = [{ name = \"cee\", path = \"/srv/b\", note = \"x\" }]\n",
 			func(p *Profile) { p.Shares[0].Name = "cee" },
+		},
+		{
+			"name cleared", "shares = [" + b + "]\n", "shares = [{ path = \"/srv/b\", note = \"x\" }]\n",
+			func(p *Profile) { p.Shares[0].Name = "" },
+		},
+		{
+			"another folder", "shares = [" + b + "]\n", "shares = [{ name = \"bee\", path = \"/srv/c\" }]\n",
+			func(p *Profile) { p.Shares[0].Path = "/srv/c" },
+		},
+		{
+			"renamed, folder shared twice",
+			"shares = [" + b + ", { name = \"sea\", path = \"/srv/b\", note = \"y\" }]\n",
+			"shares = [{ name = \"cee\", path = \"/srv/b\" }, { name = \"sea\", path = \"/srv/b\", note = \"y\" }]\n",
+			func(p *Profile) { p.Shares[0].Name = "cee" },
+		},
+		{
+			"every kind of value kept",
+			"shares = [{ path = \"/srv/a\", d = 2026-01-02, e = {}, f = 1.5, l = 07:32:00, o = 2026-01-02T03:04:05+10:00, t = { z = [{ y = 1 }] } }]\n",
+			"shares = [{ path = \"/srv/a\", d = 2026-01-02, e = {}, f = 1.5, l = 07:32:00, o = 2026-01-02T03:04:05+10:00, t = { z = [{ y = 1 }] } }, { path = \"/srv/c\" }]\n",
+			func(p *Profile) { p.Shares = append(p.Shares, Share{Path: "/srv/c"}) },
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

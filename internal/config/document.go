@@ -213,6 +213,12 @@ func profileFromTable(m map[string]any) (Profile, error) {
 	if err := assignPrinter(m, &p.Printer); err != nil {
 		return Profile{}, err
 	}
+	if err := assignSound(m, &p.Sound); err != nil {
+		return Profile{}, err
+	}
+	if err := assignBool(m, "microphone", &p.Microphone); err != nil {
+		return Profile{}, err
+	}
 	if err := assignBool(m, "admin", &p.Admin); err != nil {
 		return Profile{}, err
 	}
@@ -436,6 +442,7 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 		"multimon":   {p.Multimon, false},
 		"clipboard":  {p.Clipboard, DefaultClipboard},
 		"share_home": {p.ShareHome, false},
+		"microphone": {p.Microphone, false},
 		"admin":      {p.Admin, false},
 	} {
 		if v.val == v.def {
@@ -448,6 +455,11 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 		out["printer"] = v
 	} else {
 		delete(out, "printer")
+	}
+	if p.Sound != SoundOff {
+		out["sound"] = string(p.Sound)
+	} else {
+		delete(out, "sound")
 	}
 	// shares follows the same rule: omit when empty so an untouched
 	// profile does not grow a key.

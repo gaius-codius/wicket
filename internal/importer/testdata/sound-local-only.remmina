@@ -1,0 +1,7 @@
+[remmina]
+name=sound-local-only
+protocol=RDP
+server=sound.example
+username=alice
+sound=local
+microphone=

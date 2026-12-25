@@ -1,0 +1,6 @@
+xfreerdp3
+/v:h
+/u:u
++dynamic-resolution
+/sound
+/microphone

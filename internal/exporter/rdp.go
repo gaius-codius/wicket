@@ -23,8 +23,8 @@ type Omission struct {
 // RDP is p as the text of a Microsoft .rdp file, with the settings it could
 // not write. It writes only what Windows Remote Desktop and FreeRDP both read
 // and wicket's importer reads back: the host, the account, the admin session, the
-// display, the clipboard, whether all printers are shared, and the shared
-// folders. A profile holds no password, and RDP
+// display, the clipboard, whether all printers are shared, the sound, the
+// microphone, and the shared folders. A profile holds no password, and RDP
 // writes neither the profile's id nor its client: the id names its keyring
 // entry, which another machine does not have.
 func RDP(p config.Profile) (string, []Omission) {
@@ -71,6 +71,11 @@ func RDP(p config.Profile) (string, []Omission) {
 		omitted = append(omitted, Omission{"printer " + strconv.Quote(name), ".rdp shares all printers or none"})
 	}
 
+	// Always written: Windows Remote Desktop plays the sound here when a file
+	// does not say.
+	line("audiomode", "i", audioMode(p.Sound))
+	line("audiocapturemode", "i", flag(p.Microphone))
+
 	drives, dropped := drives(p.Shares)
 	omitted = append(omitted, dropped...)
 	if drives != "" {
@@ -87,6 +92,18 @@ func RDP(p config.Profile) (string, []Omission) {
 		omitted = append(omitted, Omission{"dynamic resolution off", "not exported"})
 	}
 	return b.String(), omitted
+}
+
+// audioMode is the audiomode value for s.
+func audioMode(s config.Sound) string {
+	switch s {
+	case config.SoundLocal:
+		return "0"
+	case config.SoundRemote:
+		return "1"
+	case config.SoundOff:
+	}
+	return "2"
 }
 
 // maxDimension is the widest or tallest size FreeRDP and wicket's import

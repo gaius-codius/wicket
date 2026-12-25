@@ -101,6 +101,62 @@ func TestBuildPlan_Goldens(t *testing.T) {
 				DynamicResolution: true, Scale: 100, Clipboard: true, Printer: config.Printer{Name: "Front desk"},
 			},
 		},
+		{
+			file: "sdl-freerdp3-sound-local.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "sdl-freerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Sound: config.SoundLocal,
+			},
+		},
+		{
+			file: "sdl-freerdp3-sound-remote.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "sdl-freerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Sound: config.SoundRemote,
+			},
+		},
+		{
+			file: "sdl-freerdp3-microphone.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "sdl-freerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Microphone: true,
+			},
+		},
+		{
+			file: "sdl-freerdp3-sound-microphone.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "sdl-freerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Sound: config.SoundLocal, Microphone: true,
+			},
+		},
+		{
+			file: "xfreerdp3-sound-local.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "xfreerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Sound: config.SoundLocal,
+			},
+		},
+		{
+			file: "xfreerdp3-sound-remote.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "xfreerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Sound: config.SoundRemote,
+			},
+		},
+		{
+			file: "xfreerdp3-microphone.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "xfreerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Microphone: true,
+			},
+		},
+		{
+			file: "xfreerdp3-sound-microphone.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "xfreerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true, Sound: config.SoundLocal, Microphone: true,
+			},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.file, func(t *testing.T) {

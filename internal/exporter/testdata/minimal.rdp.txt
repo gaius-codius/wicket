@@ -5,3 +5,5 @@ screen mode id:i:1
 use multimon:i:0
 redirectclipboard:i:1
 redirectprinters:i:0
+audiomode:i:2
+audiocapturemode:i:0

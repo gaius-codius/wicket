@@ -279,6 +279,8 @@ func TestSharingLine(t *testing.T) {
 		{config.Profile{ShareHome: true}, "home folder"},
 		{config.Profile{Clipboard: true, Printer: config.Printer{All: true}, ShareHome: true}, "clipboard · all printers · home folder"},
 		{config.Profile{Printer: config.Printer{Name: "Office"}}, "printer Office"},
+		{config.Profile{Clipboard: true, Sound: config.SoundLocal, Microphone: true, ShareHome: true}, "clipboard · sound played here · microphone · home folder"},
+		{config.Profile{Sound: config.SoundRemote}, "sound played there"},
 		{config.Profile{Shares: []config.Share{{Path: "/tmp/docs", Name: "docs"}}}, "docs"},
 		{config.Profile{Clipboard: true, Shares: []config.Share{{Path: "/tmp/docs"}}}, "clipboard · docs"},
 		{config.Profile{Shares: []config.Share{{Path: "~"}}}, tildeName},
@@ -447,6 +449,8 @@ func TestDetails_SharingOnlyWhenChanged(t *testing.T) {
 		func() config.Profile { q := p; q.Clipboard = false; return q }(),
 		func() config.Profile { q := p; q.ShareHome = true; return q }(),
 		func() config.Profile { q := p; q.Printer.All = true; return q }(),
+		func() config.Profile { q := p; q.Sound = config.SoundRemote; return q }(),
+		func() config.Profile { q := p; q.Microphone = true; return q }(),
 		func() config.Profile { q := p; q.Shares = []config.Share{{Path: "/tmp/x"}}; return q }(),
 	} {
 		got := keys(changed)

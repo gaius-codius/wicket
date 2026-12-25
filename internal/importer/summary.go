@@ -28,11 +28,11 @@ func WriteSummary(w io.Writer, imported []config.Profile, dropped []config.Dropp
 			noUser = noUser || p.User == ""
 		}
 		fmt.Fprintf(w, "imported %d: %s\n", len(imported), strings.Join(names, ", "))
-		// A folder or printer the import left out is named, so the line above is not
-		// read as everything having come across.
+		// A folder or setting the import left out is named, so the line above
+		// is not read as everything having come across.
 		for _, d := range dropped {
-			if d.Printer {
-				fmt.Fprintln(w, printable(fmt.Sprintf("%s: printer left off: %s", d.Profile, d.Reason)))
+			if d.Setting != "" {
+				fmt.Fprintln(w, printable(fmt.Sprintf("%s: %s left off: %s", d.Profile, d.Setting, d.Reason)))
 				continue
 			}
 			fmt.Fprintln(w, printable(fmt.Sprintf("%s: share %s dropped: %s", d.Profile, strconv.Quote(d.Path), d.Reason)))
@@ -59,8 +59,8 @@ func WriteSummary(w io.Writer, imported []config.Profile, dropped []config.Dropp
 
 // details is the account a profile signs in as, then the settings an
 // import carried over that differ from a new profile's: the admin session
-// when it is on, the clipboard when it is off, a shared printer, and each
-// shared folder.
+// when it is on, the clipboard when it is off, a shared printer, the sound and
+// the microphone when they are on, and each shared folder.
 func details(p config.Profile) string {
 	parts := []string{account(p)}
 	if p.Admin {
@@ -71,6 +71,12 @@ func details(p config.Profile) string {
 	}
 	if p.Printer.Shared() {
 		parts = append(parts, p.Printer.String())
+	}
+	if p.Sound != config.SoundOff {
+		parts = append(parts, p.Sound.String())
+	}
+	if p.Microphone {
+		parts = append(parts, "microphone on")
 	}
 	for _, s := range p.Shares {
 		// Quoted, since a path may hold "; " or " as " itself.

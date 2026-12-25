@@ -112,14 +112,47 @@ func ParseRemmina(data []byte, sourceName string) (config.Import, Skip, error) {
 		if strings.TrimSpace(vals["printer_overrides"]) == "" {
 			p.Printer.All = true
 		} else {
-			refused = append(refused, config.DroppedShare{Printer: true, Reason: printerOverridesReason})
+			refused = append(refused, config.DroppedShare{Setting: "printer", Reason: printerOverridesReason})
 		}
+	}
+	p.Sound = remminaSound(vals["sound"])
+	p.Microphone = remminaMicrophone(vals["microphone"])
+	if p.Sound == config.SoundLocal && !p.Microphone {
+		// Remmina 1.4.12 and later open the microphone too, though the file
+		// says nothing of it.
+		refused = append(refused, config.DroppedShare{Setting: "microphone", Reason: localSoundReason})
 	}
 	return config.Import{Profile: p, Refused: refused}, Skip{}, nil
 }
 
 // printerOverridesReason is why an import leaves the printer off.
 const printerOverridesReason = "the file shares only the printers in printer_overrides; choose one in wicket"
+
+// localSoundReason is why an import that plays the sound here says that the
+// microphone is off.
+const localSoundReason = "newer versions of Remmina turn it on with local sound; turn it on in wicket if you want it"
+
+// remminaSound reads sound: off, remote, or local, which older versions
+// followed with a sampling rate, as in "local,22050,2". Anything else is off,
+// as it is in Remmina.
+func remminaSound(v string) config.Sound {
+	where, _, _ := strings.Cut(strings.TrimSpace(v), ",")
+	switch where {
+	case "local":
+		return config.SoundLocal
+	case "remote":
+		return config.SoundRemote
+	}
+	return config.SoundOff
+}
+
+// remminaMicrophone reads microphone, which holds FreeRDP's audin arguments.
+// Nothing and 0 are off, and anything else is on.
+func remminaMicrophone(v string) bool {
+	v = strings.TrimSpace(v)
+	on, isBool := keyFileBool(v)
+	return v != "" && (on || !isBool)
+}
 
 // keyFileBool reads a Remmina flag, which it writes as 0 or 1; GKeyFile's
 // true and false are read too. ok is false when the key is missing or holds

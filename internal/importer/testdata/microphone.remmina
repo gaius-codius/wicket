@@ -1,0 +1,7 @@
+[remmina]
+name=microphone
+protocol=RDP
+server=sound.example
+username=alice
+sound=off
+microphone=format:1

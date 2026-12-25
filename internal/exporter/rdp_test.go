@@ -42,6 +42,8 @@ func sharesProfile() config.Profile {
 	p.Clipboard = false
 	p.Admin = true
 	p.Printer.All = true
+	p.Sound = config.SoundLocal
+	p.Microphone = true
 	p.Shares = []config.Share{
 		{Path: "/srv/wicket-export-plain"},
 		{Path: "/srv/wicket-export-docs", Name: "docs"},
@@ -100,7 +102,9 @@ func TestRDP_ImportsBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []config.Profile{minimalProfile(), sharesProfile()} {
+	remote := minimalProfile()
+	remote.Sound = config.SoundRemote
+	for _, p := range []config.Profile{minimalProfile(), sharesProfile(), remote} {
 		text, _ := RDP(p)
 		imp, skip, err := importer.ParseRDP(Encode(text), p.Name)
 		if err != nil || skip.Reason != "" || len(imp.Refused) != 0 {
@@ -128,6 +132,7 @@ func TestRDP_WritesNoSecretOrID(t *testing.T) {
 		"screen mode id": true, "desktopwidth": true, "desktopheight": true,
 		"use multimon": true, "redirectclipboard": true, "drivestoredirect": true,
 		"administrative session": true, "redirectprinters": true,
+		"audiomode": true, "audiocapturemode": true,
 	}
 	for _, p := range []config.Profile{minimalProfile(), sharesProfile()} {
 		text, _ := RDP(p)

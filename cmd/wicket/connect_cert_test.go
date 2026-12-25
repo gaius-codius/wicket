@@ -337,3 +337,27 @@ func TestConnect_NoPrintingSupport(t *testing.T) {
 		})
 	}
 }
+
+// A signal while the client is asked how it was built stops the question, and
+// shows in the exit status like one that comes during the session.
+func TestConnect_SignalDuringThePrintingCheck(t *testing.T) {
+	certConnectSetup(t, validTOML()+"printer = true\n", cliNewCert)
+	useStoredPassword(t, "pw")
+	asked := filepath.Join(t.TempDir(), "asked")
+	t.Setenv("FAKERDP_BUILDCONFIG_HANG", asked)
+	go func() {
+		// Wicket takes the signal before it asks. Without the file, no
+		// signal is sent and the exit status fails the test.
+		for range 500 {
+			if _, err := os.Stat(asked); err == nil {
+				_ = syscall.Kill(os.Getpid(), syscall.SIGTERM)
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	got := runCLI(t, []string{"connect", "work"})
+	if got.code != 128+int(syscall.SIGTERM) || strings.Contains(got.stderr, "printing") {
+		t.Fatalf("exit %d, stderr %q", got.code, got.stderr)
+	}
+}

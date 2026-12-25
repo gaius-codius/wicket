@@ -51,8 +51,13 @@ func main() {
 		return
 	}
 	// FAKERDP_BUILDCONFIG is the answer to /buildconfig, which connects to
-	// nothing and so leaves no record.
+	// nothing and so leaves no record. FAKERDP_BUILDCONFIG_HANG plays a
+	// client that never gives one: it makes the file named, and waits.
 	if len(os.Args) == 2 && os.Args[1] == "/buildconfig" {
+		if path := os.Getenv("FAKERDP_BUILDCONFIG_HANG"); path != "" {
+			_ = os.WriteFile(path, nil, 0o600)
+			time.Sleep(time.Minute)
+		}
 		fmt.Fprintln(os.Stdout, os.Getenv("FAKERDP_BUILDCONFIG"))
 		return
 	}

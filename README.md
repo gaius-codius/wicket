@@ -147,8 +147,9 @@ picks. Passwords, the keyring and the profile's id are never written, and the
 files are readable only by you. Settings an `.rdp` file can't carry, such as
 `share_home`, a printer shared by name, a size in percent, the scale or a
 folder with `;`, `(` or `)` in its path, are named as left out, and so is a
-folder that connect would refuse to share, such as one that holds home. Windows Remote Desktop opens the file
-but cannot use the shared folders, which are paths on this machine.
+folder that connect would refuse to share, such as one that holds home.
+Windows Remote Desktop opens the file but cannot use the shared folders, which
+are paths on this machine.
 Files go in the current folder, or `--out DIR`. An existing file is kept
 unless you give `--force`; export exits 1 when a profile was not written.
 

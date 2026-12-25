@@ -1043,12 +1043,12 @@ func TestInstallStopsWhileVersionCheckHangs(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		body string // %[1]q is the file to create once it runs
-		// told says the body notes the TERM, in told-term beside itself:
-		// one killed outright, or only after the grace period, does not.
+		// told says the body creates %[2]q when it gets TERM. One killed
+		// outright, or only after the grace period, does not.
 		told bool
 	}{
 		{"hangs", ": >%[1]q\nexec sleep 30", false},
-		{"acts on TERM", "trap ': >\"${0%%/*}/told-term\"; exit 0' TERM\n: >%[1]q\nwhile :; do sleep 0.1; done", true},
+		{"acts on TERM", "trap ': >%[2]q; exit 0' TERM\n: >%[1]q\nwhile :; do sleep 0.1; done", true},
 		{"ignores TERM", "trap '' TERM\n: >%[1]q\nexec sleep 30", false},
 		{"wrapper of one that ignores TERM", "/bin/sh -c \"trap '' TERM; : >%[1]q; exec sleep 30\" &\nwait", false},
 	} {
@@ -1057,10 +1057,10 @@ func TestInstallStopsWhileVersionCheckHangs(t *testing.T) {
 			needPgrep(t)
 			r := newRelease(t, "curl")
 			in := newInstaller(t, r, "curl")
-			started := filepath.Join(in.dir, "version-started")
-			writeScript(t, filepath.Join(in.bindir, "wicket"), fmt.Sprintf(tc.body, started))
+			started, told := filepath.Join(in.dir, "version-started"), filepath.Join(in.dir, "told-term")
+			writeScript(t, filepath.Join(in.bindir, "wicket"), fmt.Sprintf(tc.body, started, told))
 			in.signalDuring(t, appears(t, started), signal{sig: syscall.SIGTERM, code: 143})
-			if _, err := os.Stat(filepath.Join(in.bindir, "told-term")); tc.told && err != nil {
+			if _, err := os.Stat(told); tc.told && err != nil {
 				t.Errorf("the command was not sent TERM before KILL: %v", err)
 			}
 			in.checkNothingLeft(t)

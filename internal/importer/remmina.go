@@ -116,8 +116,14 @@ func ParseRemmina(data []byte, sourceName string) (config.Import, Skip, error) {
 		}
 	}
 	p.Sound = remminaSound(vals["sound"])
-	p.Microphone = remminaMicrophone(vals["microphone"])
-	if p.Sound == config.SoundLocal && !p.Microphone {
+	mic, isFlag := keyFileBool(vals["microphone"])
+	p.Microphone = mic
+	switch {
+	case !isFlag && strings.TrimSpace(vals["microphone"]) != "":
+		// FreeRDP's own arguments, which can name one microphone of several:
+		// plainly on could open another.
+		refused = append(refused, config.DroppedShare{Setting: "microphone", Reason: microphoneArgsReason})
+	case p.Sound == config.SoundLocal && !mic:
 		// Remmina 1.4.12 and later open the microphone too, though the file
 		// says nothing of it.
 		refused = append(refused, config.DroppedShare{Setting: "microphone", Reason: localSoundReason})
@@ -132,6 +138,10 @@ const printerOverridesReason = "the file shares only the printers in printer_ove
 // microphone is off.
 const localSoundReason = "newer versions of Remmina turn it on with local sound; turn it on in wicket if you want it"
 
+// microphoneArgsReason is why an import leaves the microphone off when the
+// file sets more than on or off.
+const microphoneArgsReason = "the file sets options for it, such as which one; turn it on in wicket to use the default one"
+
 // remminaSound reads sound: off, remote, or local, which older versions
 // followed with a sampling rate, as in "local,22050,2". Anything else is off,
 // as it is in Remmina.
@@ -144,14 +154,6 @@ func remminaSound(v string) config.Sound {
 		return config.SoundRemote
 	}
 	return config.SoundOff
-}
-
-// remminaMicrophone reads microphone, which holds FreeRDP's audin arguments.
-// Nothing and 0 are off, and anything else is on.
-func remminaMicrophone(v string) bool {
-	v = strings.TrimSpace(v)
-	on, isBool := keyFileBool(v)
-	return v != "" && (on || !isBool)
 }
 
 // keyFileBool reads a Remmina flag, which it writes as 0 or 1; GKeyFile's

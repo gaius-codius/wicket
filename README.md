@@ -123,17 +123,18 @@ sound (`audiomode`, and `sound` in Remmina), the microphone
 (`audiocapturemode`, and `microphone` in Remmina) and shared folders come
 across. An `.rdp` file with no `audiomode` imports with the sound off, though
 Windows Remote Desktop would play it here. Remmina 1.4.12 and later also turn
-the microphone on with local sound; it is left off unless the file sets it.
-The summary says when either was left off. A Remmina profile that lists
-printers in `printer_overrides` shares only those, so its printer is left off
-and the summary says so. "All drives" (`*`, `DynamicDrives` in an `.rdp`
-file), Windows drive letters, the home folder (`%`, `~`), any folder that
-holds it, such as `/home` or `/`, and anything under `/proc` do not, nor does
-a folder with a link in it that leads to one of those; turn on `share_home`
-yourself if you want home shared. Nor does a relative path, or a folder a
-config could not hold, such as a path with a comma or a control character in
-it, or a second folder shared under the same name. The summary names each
-folder left out and why.
+the microphone on with local sound; it is left off unless the file turns it
+on, and also when the file sets options for it, such as which microphone. The
+summary says when either was left off. A Remmina profile that lists printers
+in `printer_overrides` shares only those, so its printer is left off and the
+summary says so. "All drives" (`*`, `DynamicDrives` in an `.rdp` file),
+Windows drive letters, the home folder (`%`, `~`), any folder that holds it,
+such as `/home` or `/`, and anything under `/proc` do not, nor does a folder
+with a link in it that leads to one of those; turn on `share_home` yourself if
+you want home shared. Nor does a relative path, or a folder a config could not
+hold, such as a path with a comma or a control character in it, or a second
+folder shared under the same name. The summary names each folder left out and
+why.
 Passwords are never imported; you enter them on first connect. A file with
 no username imports with none, and the TUI asks for one when you connect;
 `wicket connect` refuses it until one is set. Use
@@ -209,7 +210,7 @@ FreeRDP's own.
 
 `sound = "local"` plays the session's sound on this computer (`/sound` in
 FreeRDP), and `sound = "remote"` on the remote machine (`/audio-mode:1`).
-Without it no sound plays, as in FreeRDP.
+Without it, or with `"off"`, no sound plays, as in FreeRDP.
 
 `microphone = true` lets the remote machine record from this computer's
 microphone (`/microphone`). Once connected, programs there decide when to

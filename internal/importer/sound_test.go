@@ -38,7 +38,7 @@ func TestParseRDP_Sound(t *testing.T) {
 		{"audiomode:i:2\naudiocapturemode:i:1\n", config.SoundOff, true, ""},
 		{"audiomode:i:0\naudiocapturemode:i:0\n", config.SoundLocal, false, ""},
 		{"audiomode:i:0\naudiocapturemode:i:-1\n", config.SoundLocal, false, ""},
-		{"audiomode:i:0\naudiocapturemode:i:2\n", config.SoundLocal, false, ""},
+		{"audiomode:i:0\naudiocapturemode:i:2\n", config.SoundLocal, false, "microphone"},
 		{"audiocapturemode:i:1\n", config.SoundOff, true, "sound"},
 	} {
 		p, _, err := ParseRDP([]byte("full address:s:h\nusername:s:u\n"+tc.lines), "work")
@@ -71,7 +71,9 @@ func TestParseRemmina_Sound(t *testing.T) {
 		{"sound=loud\n", config.SoundOff, false, ""},
 		{"microphone= \n", config.SoundOff, false, ""},
 		{"microphone=false\n", config.SoundOff, false, ""},
-		{"microphone=sys:alsa\n", config.SoundOff, true, ""},
+		{"microphone=1\n", config.SoundOff, true, ""},
+		{"microphone=sys:alsa,dev:hw:2\n", config.SoundOff, false, "microphone"},
+		{"sound=local\nmicrophone=sys:alsa\n", config.SoundLocal, false, "microphone"},
 	} {
 		p, _, err := ParseRemmina([]byte("[remmina]\nprotocol=RDP\nserver=h\nusername=u\n"+tc.lines), "work.remmina")
 		if err != nil {

@@ -103,7 +103,14 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 	}
 	// Only 1, the one value documented as on, though FreeRDP takes others: a
 	// microphone is not turned on by anything less than a clear yes.
-	p.Microphone = strings.TrimSpace(vals["audiocapturemode"]) == "1"
+	switch v := strings.TrimSpace(vals["audiocapturemode"]); v {
+	case "1":
+		p.Microphone = true
+	case "", "0", "-1":
+		// FreeRDP takes -1 for a missing value.
+	default:
+		refused = append(refused, config.DroppedShare{Setting: "microphone", Reason: "audiocapturemode is not 0 or 1"})
+	}
 	return config.Import{Profile: p, Refused: refused}, Skip{}, nil
 }
 
@@ -120,7 +127,7 @@ func rdpFlag(v string) (on, ok bool) {
 
 // noAudioModeReason is why an import leaves the sound off when a file does
 // not say. Windows Remote Desktop would play it here.
-const noAudioModeReason = "the file has no audiomode; choose where it plays in wicket"
+const noAudioModeReason = "the file does not say where it plays; choose in wicket"
 
 // rdpSound reads audiomode: 0 plays the sound here, 1 leaves it on the remote
 // machine, and any other number is off, as FreeRDP reads it. said is false

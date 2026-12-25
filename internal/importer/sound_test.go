@@ -41,6 +41,7 @@ func TestParseRDP_Sound(t *testing.T) {
 		{"audiomode:i:0\naudiocapturemode:i:2\n", config.SoundLocal, false, "microphone"},
 		{"audiocapturemode:i:1\n", config.SoundOff, true, "sound"},
 		// The wrong type is no setting, and overrides none.
+		{"audiomode:i:2\naudiocapturemode:I:1\naudiocapturemode: i :1\n", config.SoundOff, false, ""},
 		{"audiomode:i:2\naudiocapturemode:s:1\n", config.SoundOff, false, ""},
 		{"audiomode:i:1\naudiomode:s:0\naudiocapturemode:i:0\naudiocapturemode:b:1\n", config.SoundRemote, false, ""},
 	} {

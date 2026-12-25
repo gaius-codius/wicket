@@ -181,7 +181,8 @@ sleep 30`)
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
 		for {
-			if _, err := os.Stat(pidFile); err == nil {
+			// The shell makes the file before it writes the pid to it.
+			if fi, err := os.Stat(pidFile); err == nil && fi.Size() > 0 {
 				cancel()
 				return
 			}

@@ -31,7 +31,7 @@ func (f formState) label(id int) string {
 		return "folder"
 	}
 	if id >= 0 && id < fieldCount {
-		return formLabels[id]
+		return fieldSpecs[id].label
 	}
 	return ""
 }
@@ -46,11 +46,8 @@ func (f formState) help(id int) string {
 		}
 		return "`enter` edits the path, `n` the name, `d` removes the folder."
 	}
-	if id == fieldShareAdd {
-		return "Share another local folder as a drive. `enter` adds one."
-	}
 	if id >= 0 && id < fieldCount {
-		return formHelp[id]
+		return fieldSpecs[id].help
 	}
 	return ""
 }

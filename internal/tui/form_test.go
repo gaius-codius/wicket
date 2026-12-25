@@ -549,12 +549,12 @@ func TestForm_TabFollowsTheSections(t *testing.T) {
 	}
 	for i, id := range want {
 		if m.form.field != id {
-			t.Fatalf("tab stop %d is %q, want %q", i, formLabels[m.form.field], formLabels[id])
+			t.Fatalf("tab stop %d is %q, want %q", i, fieldSpecs[m.form.field].label, fieldSpecs[id].label)
 		}
 		m = press(m, "tab")
 	}
 	if m.form.field != fieldName {
-		t.Fatalf("tab from the last field went to %q, want name", formLabels[m.form.field])
+		t.Fatalf("tab from the last field went to %q, want name", fieldSpecs[m.form.field].label)
 	}
 
 	// The screen shows them in the same order, under their headings.
@@ -588,7 +588,7 @@ func TestForm_ScrollCuesCountHiddenFields(t *testing.T) {
 				out := stripANSI(m.render())
 				first, shown := -1, 0
 				for i, id := range ids {
-					if strings.Contains(out, "│ ▌ "+formLabels[id]+":") || strings.Contains(out, "│   "+formLabels[id]+":") {
+					if strings.Contains(out, "│ ▌ "+fieldSpecs[id].label+":") || strings.Contains(out, "│   "+fieldSpecs[id].label+":") {
 						if first < 0 {
 							first = i
 						}
@@ -605,7 +605,7 @@ func TestForm_ScrollCuesCountHiddenFields(t *testing.T) {
 				}
 				if above != first || below != len(ids)-first-shown {
 					t.Fatalf("80x%d %q, %s focused: cues say %d above and %d below; %d rows shown from %d of %d:\n%s",
-						h, key, formLabels[focus], above, below, shown, first, len(ids), out)
+						h, key, fieldSpecs[focus].label, above, below, shown, first, len(ids), out)
 				}
 			}
 		}
@@ -642,7 +642,7 @@ func TestForm_FailedSaveFocusesTheInvalidField(t *testing.T) {
 	m = focusField(t, m, fieldName)
 	m = press(m, "ctrl+s")
 	if m.view != viewForm || m.form.field != fieldSize {
-		t.Fatalf("view %v, focus on %q; want the form, focused on size", m.view, formLabels[m.form.field])
+		t.Fatalf("view %v, focus on %q; want the form, focused on size", m.view, fieldSpecs[m.form.field].label)
 	}
 	if out := stripANSI(m.render()); !strings.Contains(out, "▌ size:") || !strings.Contains(out, "✗ use dimension") {
 		t.Fatalf("the invalid field or its error is off screen:\n%s", out)
@@ -741,12 +741,12 @@ func TestForm_MultimonAndFullscreenMoveTogether(t *testing.T) {
 		h.m = press(h.m, "space")
 		after := h.m.form.p
 		if tc.get(after) == tc.get(before) {
-			t.Fatalf("%s did not switch", formLabels[tc.id])
+			t.Fatalf("%s did not switch", fieldSpecs[tc.id].label)
 		}
 		// Only that field changed.
 		h.m = press(h.m, "space")
 		if !h.m.form.p.Equal(before) {
-			t.Fatalf("%s: %+v, want %+v", formLabels[tc.id], h.m.form.p, before)
+			t.Fatalf("%s: %+v, want %+v", fieldSpecs[tc.id].label, h.m.form.p, before)
 		}
 	}
 }

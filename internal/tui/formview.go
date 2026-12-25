@@ -33,8 +33,8 @@ const formLabelMin = 8
 // the frame.
 func formColumns(inner int) (labelW, valueW int) {
 	longest := 0
-	for _, l := range formLabels {
-		longest = max(longest, lipgloss.Width(l)+1)
+	for _, spec := range fieldSpecs {
+		longest = max(longest, lipgloss.Width(spec.label)+1)
 	}
 	// Share rows use "folder" or a short name; keep room for "add folder".
 	longest = max(longest, lipgloss.Width("add folder")+1)
@@ -42,11 +42,6 @@ func formColumns(inner int) (labelW, valueW int) {
 	valueW = max(inner-2-labelW-2, 1)
 	return labelW, valueW
 }
-
-// scaleChoices is the width the three scale choices need side by side;
-// below it the row shows only the current one. Each choice is six cells
-// ("● 100%" or "○ 140%") and a space separates them.
-const scaleChoices = 3*6 + 2
 
 // viewForm draws the form in lo.Budget lines.
 //
@@ -291,7 +286,7 @@ func (m *Model) formValue(id, width int) string {
 	case fieldForget:
 		return m.onOff(f.forget, width)
 	case fieldScale:
-		return m.scaleValue(f.p.Scale, width)
+		return choiceValue(m.styles, scaleChoices, f.p.Scale, width)
 	case fieldClient:
 		return m.clientValue(width)
 	case fieldName:
@@ -385,33 +380,6 @@ func (m Model) onOff(v bool, width int) string {
 	return m.styles.muted.Render(truncate("○ off", width))
 }
 
-// scaleValue shows the three scales with the current one marked, or only the
-// current one when the three do not fit. The ●/○ dots match on/off fields so
-// the live value still reads without colour.
-func (m Model) scaleValue(cur, width int) string {
-	if width < scaleChoices {
-		// Tighter forms of the current choice before any cut: a bare "1…" did
-		// not say which scale it was.
-		pct := strconv.Itoa(cur) + "%"
-		for _, s := range []string{"● " + pct, pct} {
-			if lipgloss.Width(s) <= width {
-				return m.styles.accent.Render(s)
-			}
-		}
-		return m.styles.accent.Render(truncate(pct, width))
-	}
-	parts := make([]string, 0, 3)
-	for _, s := range []int{100, 140, 180} {
-		txt := strconv.Itoa(s) + "%"
-		if s == cur {
-			parts = append(parts, m.styles.onSelection(m.styles.accent.Bold(true)).Render("● "+txt))
-		} else {
-			parts = append(parts, m.styles.muted.Render("○ "+txt))
-		}
-	}
-	return strings.Join(parts, " ")
-}
-
 // errIndent lines an error up under the value it is about, unless the value
 // column is too narrow to hold a message.
 func errIndent(labelW, valueW int) int {
@@ -443,25 +411,6 @@ func (m Model) formErrorLine(msg string, inner, indent, room int) []string {
 
 func (m Model) cue(text string, width int) string {
 	return m.styles.muted.Render(truncate(text, width))
-}
-
-// formHelp says what each field is for. Text between backquotes is a key.
-var formHelp = [fieldCount]string{
-	fieldName:       "What the list and wicket connect call it.",
-	fieldHost:       "IP address or hostname of the machine, with an optional :port.",
-	fieldUser:       "The account to sign in as.",
-	fieldDomain:     "The Windows domain of the account, if it has one.",
-	fieldSize:       "WIDTHxHEIGHT or N%. Empty uses the client default.",
-	fieldFullscreen: "Start the session full screen. `space` switches.",
-	fieldMultimon:   "Full screen across every monitor. `space` switches.",
-	fieldDynamic:    "Resize the remote desktop with the window. `space` switches.",
-	fieldScale:      "`←/→` to choose.",
-	fieldClipboard:  "Copy and paste between here and there. `space` switches.",
-	fieldShareHome:  "Home, read-write, and wherever its links lead, / included. `space` switches.",
-	fieldShareAdd:   "Share another local folder as a drive. `enter` adds one.",
-	fieldPassword:   "Saved in the keyring on `ctrl+s`. Empty keeps what is stored.",
-	fieldForget:     "Deletes the stored password on save. `space` switches.",
-	fieldClient:     "`←/→` to choose.",
 }
 
 // clientHelp says what the client row's current choice is.

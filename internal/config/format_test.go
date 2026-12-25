@@ -265,6 +265,12 @@ func FuzzSave(f *testing.F) {
 	f.Add([]byte("profiles = [{ name = \"a\", host = \"h\", user = \"u\" }]\n"), uint8(0))
 	f.Add([]byte("[[profiles]]\nname = \"a\"\nhost = \"h\"\nuser = \"u\"\nx = \"\"\"\n[[profiles]]\n\"\"\""), uint8(0))
 	f.Add([]byte("[[profiles]]\nname = \"a\"\nhost = \"h\"\nuser = \"u\"\npassword = \"x\""), uint8(0))
+	const profile = "[[profiles]]\nname = \"a\"\nhost = \"h\"\nuser = \"u\"\n"
+	for _, op := range []uint8{0, 2} {
+		f.Add([]byte(profile+"shares = [{ path = \"/srv\", \"a b\" = [1], ro = true }]\n"), op)
+		f.Add([]byte(profile+"shares = [{ path = \"/srv\", x = { y = 1.5, z = 07:32:00 }, d = 2026-01-02 }]\n"), op)
+		f.Add([]byte(profile+"shares = [{ path = \"/srv\", password = \"x\" }]\n"), op)
+	}
 	f.Fuzz(func(t *testing.T, src []byte, op uint8) {
 		d, err := parseDocument(src)
 		if err != nil {
@@ -283,6 +289,9 @@ func FuzzSave(f *testing.F) {
 			}
 			p.User += "x"
 			p.Size = "100%"
+			if op&2 != 0 {
+				p.Shares = append(p.Shares, Share{Path: "/fuzz-new"})
+			}
 			d.setProfile(0, applyProfile(d.profiles[0], p))
 			fallthrough
 		default:
@@ -293,6 +302,19 @@ func FuzzSave(f *testing.F) {
 		}
 		out, err := d.patch()
 		if err == nil && !d.matches(out) {
+			// A secret inside an inline value is beyond a line-by-line patch,
+			// and render's to catch.
+			if got, err := parseDocument(out); err == nil && len(got.warnings) > 0 {
+				full, patched, err := d.render()
+				if err != nil {
+					t.Fatal(err)
+				}
+				clean, err := parseDocument(full)
+				if err != nil || patched || len(clean.warnings) > 0 {
+					t.Fatalf("patched %v, %v; secret kept:\n%s", patched, err, full)
+				}
+				return
+			}
 			t.Fatalf("patch reads back as something else:\n%s", out)
 		}
 	})
@@ -560,6 +582,121 @@ func TestSave_AddThenDeleteIsANoOp(t *testing.T) {
 			got, _ := os.ReadFile(path)
 			if stripProfileIDs(string(got)) != stripProfileIDs(string(want)) {
 				t.Fatalf("got:\n%q\nwant:\n%q", got, want)
+			}
+		})
+	}
+}
+
+// The lists and shares a save sets go in place, leaving the rest of the file
+// as written. No profile field is an []int yet, so this sets one on the
+// document, as applyProfile will.
+func TestPatch_IntegerList(t *testing.T) {
+	t.Parallel()
+	const head = "# mine\n[[profiles]]\nname = \"work\" # why\nhost = \"h\"\nuser = \"u\"\n"
+	for _, tc := range []struct {
+		name, src, want string
+		set             []int
+	}{
+		{"added", head, head + "monitors = [0, 2]\n", []int{0, 2}},
+		{"changed", head + "monitors = [1] # left\n", head + "monitors = [0, 2] # left\n", []int{0, 2}},
+		{"unchanged", head + "monitors = [\n  0, # left\n  2,\n]\n", head + "monitors = [\n  0, # left\n  2,\n]\n", []int{0, 2}},
+		{"emptied", head + "monitors = [1]\n", head + "monitors = []\n", []int{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d, err := parseDocument([]byte(tc.src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			table := cloneMap(d.profiles[0])
+			table["monitors"] = tc.set
+			d.setProfile(0, table)
+			got, patched, err := d.render()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !patched || string(got) != tc.want {
+				t.Fatalf("patched %v, got:\n%s\nwant:\n%s", patched, got, tc.want)
+			}
+		})
+	}
+}
+
+// Keys Wicket does not know stay on the shares a save leaves alone, and the
+// save does not rewrite the file.
+func TestSave_SharesInPlace(t *testing.T) {
+	t.Parallel()
+	const (
+		head = "# mine\n[[profiles]]\nid = \"00000000-0000-4000-8000-000000000001\"\nname = \"work\" # why\nhost = \"h\"\n"
+		a    = `{ path = "/srv/a", readonly = true, "my key" = [1, 2] }`
+		// Rewritten, a share has its keys Wicket knows first, then the rest by name.
+		aWritten = `{ path = "/srv/a", "my key" = [1, 2], readonly = true }`
+		b        = `{ name = "bee", path = "/srv/b", note = "x" }`
+	)
+	for _, tc := range []struct {
+		name, shares, want string
+		edit               func(p *Profile)
+	}{
+		{
+			"another field", "shares = [\n  " + a + ", # keep\n]\n", "shares = [\n  " + a + ", # keep\n]\n",
+			func(p *Profile) {},
+		},
+		{
+			"first share", "", "shares = [{ path = \"/srv/c\" }]\n",
+			func(p *Profile) { p.Shares = []Share{{Path: "/srv/c"}} },
+		},
+		{
+			"share added", "shares = [" + a + ", " + b + "] # keep\n", "shares = [" + aWritten + ", " + b + ", { path = \"/srv/c\" }] # keep\n",
+			func(p *Profile) { p.Shares = append(p.Shares, Share{Path: "/srv/c"}) },
+		},
+		{
+			"share removed", "shares = [" + a + ", " + b + "]\n", "shares = [" + b + "]\n",
+			func(p *Profile) { p.Shares = p.Shares[1:] },
+		},
+		{
+			"share renamed", "shares = [" + b + "]\n", "shares = [{ name = \"cee\", path = \"/srv/b\", note = \"x\" }]\n",
+			func(p *Profile) { p.Shares[0].Name = "cee" },
+		},
+		{
+			"name cleared", "shares = [" + b + "]\n", "shares = [{ path = \"/srv/b\", note = \"x\" }]\n",
+			func(p *Profile) { p.Shares[0].Name = "" },
+		},
+		{
+			"another folder", "shares = [" + b + "]\n", "shares = [{ name = \"bee\", path = \"/srv/c\" }]\n",
+			func(p *Profile) { p.Shares[0].Path = "/srv/c" },
+		},
+		{
+			"renamed, folder shared twice",
+			"shares = [" + b + ", { name = \"sea\", path = \"/srv/b\", note = \"y\" }]\n",
+			"shares = [{ name = \"cee\", path = \"/srv/b\" }, { name = \"sea\", path = \"/srv/b\", note = \"y\" }]\n",
+			func(p *Profile) { p.Shares[0].Name = "cee" },
+		},
+		{
+			"every kind of value kept",
+			"shares = [{ path = \"/srv/a\", d = 2026-01-02, e = {}, f = 1.5, l = 07:32:00, o = 2026-01-02T03:04:05+10:00, t = { z = [{ y = 1 }] } }]\n",
+			"shares = [{ path = \"/srv/a\", d = 2026-01-02, e = {}, f = 1.5, l = 07:32:00, o = 2026-01-02T03:04:05+10:00, t = { z = [{ y = 1 }] } }, { path = \"/srv/c\" }]\n",
+			func(p *Profile) { p.Shares = append(p.Shares, Share{Path: "/srv/c"}) },
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d, err := parseDocument([]byte(head + "user = \"u\"\n" + tc.shares))
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := profileFromTable(d.profiles[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.User = "u2"
+			tc.edit(&p)
+			d.setProfile(0, applyProfile(d.profiles[0], p))
+			got, patched, err := d.render()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := head + "user = \"u2\"\n" + tc.want; !patched || string(got) != want {
+				t.Fatalf("patched %v, got:\n%s\nwant:\n%s", patched, got, want)
 			}
 		})
 	}

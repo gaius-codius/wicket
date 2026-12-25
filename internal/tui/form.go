@@ -37,52 +37,103 @@ const (
 // fieldNone marks an error that belongs to no row.
 const fieldNone = -1
 
-// formLabels are what the form calls each field. They are for people, not
-// for matching: a config key and a label differ ("dynamic_resolution" and
-// "dynamic resolution"), and matching errors by label once left the error
-// for that field unattached to it.
-var formLabels = [fieldCount]string{
-	fieldName:       "name",
-	fieldHost:       "host",
-	fieldUser:       "user",
-	fieldDomain:     "domain",
-	fieldSize:       "size",
-	fieldFullscreen: "fullscreen",
-	fieldMultimon:   "all monitors",
-	fieldDynamic:    "dynamic resolution",
-	fieldScale:      "scale",
-	fieldClipboard:  "clipboard",
-	fieldShareHome:  "home folder",
-	fieldShareAdd:   "add folder",
-	fieldPassword:   "password",
-	fieldForget:     "forget password",
-	fieldClient:     "client",
+// fieldSpec is what the form knows about a field besides its value.
+type fieldSpec struct {
+	// label is what the form calls the field. It is for people, not for
+	// matching: a config key and a label differ ("dynamic_resolution" and
+	// "dynamic resolution"), and matching errors by label once left the
+	// error for that field unattached to it.
+	label string
+	// key is the name validation errors use for the field: the config key,
+	// or "password", which SaveProfile uses for the keyring. "forget
+	// password" has none; nothing can be wrong with it.
+	key string
+	// help says what the field is for. Text between backquotes is a key.
+	help string
 }
 
-// fieldKeys are the names validation errors use for each field: the config
-// keys, plus "password", which SaveProfile uses for the keyring. "forget
-// password" has none; nothing can be wrong with it.
-var fieldKeys = [fieldCount]string{
-	fieldName:       "name",
-	fieldHost:       "host",
-	fieldUser:       "user",
-	fieldDomain:     "domain",
-	fieldSize:       "size",
-	fieldFullscreen: "fullscreen",
-	fieldMultimon:   "multimon",
-	fieldDynamic:    "dynamic_resolution",
-	fieldScale:      "scale",
-	fieldClipboard:  "clipboard",
-	fieldShareHome:  "share_home",
-	fieldShareAdd:   "shares",
-	fieldPassword:   "password",
-	fieldClient:     "client",
+// fieldSpecs describes each field, indexed by its id.
+var fieldSpecs = [fieldCount]fieldSpec{
+	fieldName: {
+		label: "name",
+		key:   "name",
+		help:  "What the list and wicket connect call it.",
+	},
+	fieldHost: {
+		label: "host",
+		key:   "host",
+		help:  "IP address or hostname of the machine, with an optional :port.",
+	},
+	fieldUser: {
+		label: "user",
+		key:   "user",
+		help:  "The account to sign in as.",
+	},
+	fieldDomain: {
+		label: "domain",
+		key:   "domain",
+		help:  "The Windows domain of the account, if it has one.",
+	},
+	fieldSize: {
+		label: "size",
+		key:   "size",
+		help:  "WIDTHxHEIGHT or N%. Empty uses the client default.",
+	},
+	fieldFullscreen: {
+		label: "fullscreen",
+		key:   "fullscreen",
+		help:  "Start the session full screen. `space` switches.",
+	},
+	fieldMultimon: {
+		label: "all monitors",
+		key:   "multimon",
+		help:  "Full screen across every monitor. `space` switches.",
+	},
+	fieldDynamic: {
+		label: "dynamic resolution",
+		key:   "dynamic_resolution",
+		help:  "Resize the remote desktop with the window. `space` switches.",
+	},
+	fieldScale: {
+		label: "scale",
+		key:   "scale",
+		help:  "`←/→` to choose.",
+	},
+	fieldClipboard: {
+		label: "clipboard",
+		key:   "clipboard",
+		help:  "Copy and paste between here and there. `space` switches.",
+	},
+	fieldShareHome: {
+		label: "home folder",
+		key:   "share_home",
+		help:  "Home, read-write, and wherever its links lead, / included. `space` switches.",
+	},
+	fieldShareAdd: {
+		label: "add folder",
+		key:   "shares",
+		help:  "Share another local folder as a drive. `enter` adds one.",
+	},
+	fieldPassword: {
+		label: "password",
+		key:   "password",
+		help:  "Saved in the keyring on `ctrl+s`. Empty keeps what is stored.",
+	},
+	fieldForget: {
+		label: "forget password",
+		help:  "Deletes the stored password on save. `space` switches.",
+	},
+	fieldClient: {
+		label: "client",
+		key:   "client",
+		help:  "`←/→` to choose.",
+	},
 }
 
 // fieldForKey returns the field a validation error names.
 func fieldForKey(key string) (int, bool) {
-	for id, k := range fieldKeys {
-		if k != "" && k == key {
+	for id, spec := range fieldSpecs {
+		if spec.key != "" && spec.key == key {
 			return id, true
 		}
 	}
@@ -449,14 +500,14 @@ func (m Model) handleFormKey(msg tea.Msg, key string) (tea.Model, tea.Cmd) {
 		case "left", "h":
 			switch f.field {
 			case fieldScale:
-				f.p.Scale = prevScale(f.p.Scale)
+				f.p.Scale = prevChoice(scaleChoices, f.p.Scale)
 			case fieldClient:
 				f.setClientChoice(f.clientAt - 1)
 			}
 		case "right", "l":
 			switch f.field {
 			case fieldScale:
-				f.p.Scale = nextScale(f.p.Scale)
+				f.p.Scale = nextChoice(scaleChoices, f.p.Scale)
 			case fieldClient:
 				f.setClientChoice(f.clientAt + 1)
 			}
@@ -605,7 +656,7 @@ func (m *Model) toggleFormField(f *formState) {
 	case fieldDynamic:
 		f.p.DynamicResolution = !f.p.DynamicResolution
 	case fieldScale:
-		f.p.Scale = nextScale(f.p.Scale)
+		f.p.Scale = nextChoice(scaleChoices, f.p.Scale)
 	case fieldClient:
 		f.setClientChoice(f.clientAt + 1)
 	case fieldForget:
@@ -621,28 +672,6 @@ func (m *Model) toggleFormField(f *formState) {
 		if i, ok := shareIndex(f.field); ok {
 			f.beginShareEdit(i, "path")
 		}
-	}
-}
-
-func nextScale(s int) int {
-	switch s {
-	case 100:
-		return 140
-	case 140:
-		return 180
-	default:
-		return 100
-	}
-}
-
-func prevScale(s int) int {
-	switch s {
-	case 180:
-		return 140
-	case 140:
-		return 100
-	default:
-		return 180
 	}
 }
 

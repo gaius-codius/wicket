@@ -235,17 +235,25 @@ func assignShares(m map[string]any, p *Profile) error {
 	}
 	out := make([]Share, 0, len(items))
 	for i, item := range items {
-		var s Share
-		if err := assignString(item, "path", &s.Path, true); err != nil {
-			return shareFieldErr(i, err)
-		}
-		if err := assignString(item, "name", &s.Name, true); err != nil {
+		s, err := shareFromTable(item)
+		if err != nil {
 			return shareFieldErr(i, err)
 		}
 		out = append(out, s)
 	}
 	p.Shares = out
 	return nil
+}
+
+func shareFromTable(m map[string]any) (Share, error) {
+	var s Share
+	if err := assignString(m, "path", &s.Path, true); err != nil {
+		return Share{}, err
+	}
+	if err := assignString(m, "name", &s.Name, true); err != nil {
+		return Share{}, err
+	}
+	return s, nil
 }
 
 func shareFieldErr(i int, err error) error {
@@ -274,16 +282,55 @@ func shareTables(v any) ([]map[string]any, error) {
 	}
 }
 
-func sharesToTOML(shares []Share) []map[string]any {
+// sharesToTOML is shares as a profile's shares value. old is the value it
+// replaces, or nil: a share that was in it keeps any keys Wicket does not
+// know. One whose path was edited is another folder, and starts afresh.
+func sharesToTOML(shares []Share, old any) []map[string]any {
+	was, err := shareTables(old)
+	if err != nil {
+		was = nil // not a list of shares, so it has no entry to keep
+	}
 	out := make([]map[string]any, 0, len(shares))
 	for _, s := range shares {
-		m := map[string]any{"path": s.Path}
-		if s.Name != "" {
-			m["name"] = s.Name
-		}
-		out = append(out, m)
+		out = append(out, shareToTOML(s, shares, was))
 	}
 	return out
+}
+
+// shareToTOML is s, one of shares, as a table: the entry of was it came from
+// as it stands, that entry with a new name, or a new table.
+func shareToTOML(s Share, shares []Share, was []map[string]any) map[string]any {
+	var samePath []map[string]any
+	for _, m := range was {
+		o, err := shareFromTable(m)
+		if err != nil {
+			continue
+		}
+		if o == s {
+			return m
+		}
+		if o.Path == s.Path {
+			samePath = append(samePath, m)
+		}
+	}
+	m := map[string]any{"path": s.Path}
+	// The path says which entry was renamed, unless a folder is shared
+	// under more than one name.
+	n := 0
+	for _, o := range shares {
+		if o.Path == s.Path {
+			n++
+		}
+	}
+	if n == 1 && len(samePath) == 1 {
+		m = cloneMap(samePath[0])
+	}
+	if s.Name != "" {
+		m["name"] = s.Name
+	} else {
+		delete(m, "name")
+	}
+	return m
 }
 
 func assignString(m map[string]any, key string, dst *string, trim bool) error {
@@ -395,7 +442,7 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 	if len(p.Shares) == 0 {
 		delete(out, "shares")
 	} else {
-		out["shares"] = sharesToTOML(p.Shares)
+		out["shares"] = sharesToTOML(p.Shares, table["shares"])
 	}
 	return out
 }

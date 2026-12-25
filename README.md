@@ -116,7 +116,8 @@ Press `?` in the TUI for keys and field help.
 `wicket import` brings Remmina (`*.remmina`, RDP only) or Microsoft `.rdp`
 files into wicket profiles; `wicket export rdp` writes them back out (see
 below). There is no sync.
-A turned-off clipboard, all monitors (`use multimon`) and shared folders come
+A turned-off clipboard, all monitors (`use multimon`), the admin session
+(`administrative session`, or `console` in Remmina) and shared folders come
 across. "All drives" (`*`,
 `DynamicDrives` in an `.rdp` file), Windows drive letters, the home folder
 (`%`, `~`), any folder that holds it, such as `/home` or `/`, and anything
@@ -135,10 +136,10 @@ found but none was imported.
 `wicket export rdp PROFILE...` (or `--all`) writes each profile to an `.rdp`
 file that Windows Remote Desktop and FreeRDP open, named after the profile
 with anything unsafe in a file name turned into `_`. It carries the host,
-user, domain, size, full screen, all monitors, the clipboard and the shared
-folders, with `~` written out in full since FreeRDP does not expand it, and
-imports back into wicket as the same profile, named after the file, with
-the client the import picks. Passwords, the keyring and the profile's id are never written, and the
+user, domain, the admin session, size, full screen, all monitors, the
+clipboard and the shared folders, with `~` written out in full since FreeRDP
+does not expand it, and imports back into wicket as the same profile, named
+after the file, with the client the import picks. Passwords, the keyring and the profile's id are never written, and the
 files are readable only by you. Settings an `.rdp` file can't carry, such as
 `share_home`, a size in percent, the scale or a folder with `;`, `(` or `)` in
 its path, are named as left out, and so is a folder that connect would refuse
@@ -206,6 +207,10 @@ enter but not list. It reads them once for each save or connect, and the
 TUI keeps drawing while it does; `esc` stops waiting on a slow or network
 share. A link made after the check, while Wicket asks for a
 password or during the session, is not seen until the next connect.
+
+`admin = true` asks a Windows server for its administrative session, once
+called the console session (`/admin` in FreeRDP). It is off unless set, and
+the form has it under ADVANCED.
 
 Keys left out keep their default, and a save only writes the ones changed.
 

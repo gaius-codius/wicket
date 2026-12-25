@@ -102,7 +102,7 @@ multimon = true
 
 func TestSharing_RejectsNonBooleans(t *testing.T) {
 	t.Parallel()
-	for _, key := range []string{"multimon", "clipboard", "share_home"} {
+	for _, key := range []string{"multimon", "clipboard", "share_home", "admin"} {
 		path := writeTOML(t, `
 [general]
 [[profiles]]
@@ -389,5 +389,40 @@ func TestCheckShares_CoversOnlyTheSharesItRead(t *testing.T) {
 	noUser.User = ""
 	if err := ValidateCheckedProfile(noUser, checked); !errors.Is(err, ErrNoUser) {
 		t.Fatalf("err = %v, want ErrNoUser", err)
+	}
+}
+
+// The admin session is off unless the file turns it on, and off again its
+// key goes. The rest of the file stays as written.
+func TestAdmin_SavesInPlace(t *testing.T) {
+	t.Parallel()
+	const (
+		head = "# mine\n[[profiles]]\nid = \"00000000-0000-4000-8000-000000000001\"\nname = \"work\" # why\nhost = \"h\"\nuser = \"u\"\n"
+		on   = "admin = true\n"
+	)
+	path := writeTOML(t, head)
+	for _, step := range []struct {
+		admin bool
+		want  string
+	}{{false, head}, {true, head + on}, {true, head + on}, {false, head}} {
+		c, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, _ := c.Profile("work")
+		p.Admin = step.admin
+		if err := c.Upsert(p, "work"); err != nil {
+			t.Fatal(err)
+		}
+		if raw, _ := os.ReadFile(path); string(raw) != step.want {
+			t.Fatalf("admin %v wrote:\n%s\nwant:\n%s", step.admin, raw, step.want)
+		}
+		c, err = Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p, _ := c.Profile("work"); p.Admin != step.admin {
+			t.Fatalf("admin reads back %v, want %v", p.Admin, step.admin)
+		}
 	}
 }

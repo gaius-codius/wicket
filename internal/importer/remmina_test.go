@@ -319,3 +319,22 @@ func TestParseRemmina_SharesSkipHomeAndRoot(t *testing.T) {
 		}
 	}
 }
+
+// Remmina's console is the admin session.
+func TestParseRemmina_Admin(t *testing.T) {
+	t.Parallel()
+	for line, want := range map[string]bool{
+		"console=1\n": true, "console=true\n": true, "console=0\n": false, "console=maybe\n": false, "": false,
+	} {
+		p, _, err := ParseRemmina([]byte("[remmina]\nprotocol=RDP\nserver=h\nusername=u\n"+line), "x.remmina")
+		if err != nil || p.Admin != want {
+			t.Errorf("%q: admin %v, want %v (err %v)", line, p.Admin, want, err)
+		}
+	}
+	for name, want := range map[string]bool{"admin.remmina": true, "windowed.remmina": false} {
+		p, _, err := ParseRemminaFile(filepath.Join("testdata", name))
+		if err != nil || p.Admin != want {
+			t.Errorf("%s: admin %v, want %v (err %v)", name, p.Admin, want, err)
+		}
+	}
+}

@@ -40,6 +40,7 @@ func sharesProfile() config.Profile {
 	p.Fullscreen = true
 	p.Multimon = true
 	p.Clipboard = false
+	p.Admin = true
 	p.Shares = []config.Share{
 		{Path: "/srv/wicket-export-plain"},
 		{Path: "/srv/wicket-export-docs", Name: "docs"},
@@ -125,6 +126,7 @@ func TestRDP_WritesNoSecretOrID(t *testing.T) {
 		"full address": true, "username": true, "domain": true,
 		"screen mode id": true, "desktopwidth": true, "desktopheight": true,
 		"use multimon": true, "redirectclipboard": true, "drivestoredirect": true,
+		"administrative session": true,
 	}
 	for _, p := range []config.Profile{minimalProfile(), sharesProfile()} {
 		text, _ := RDP(p)

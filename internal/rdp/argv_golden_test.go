@@ -58,6 +58,21 @@ func TestBuildPlan_Goldens(t *testing.T) {
 				Multimon: true, Clipboard: false, ShareHome: true,
 			},
 		},
+		// Both clients take /admin.
+		{
+			file: "sdl-freerdp3-admin.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Domain: "CORP", Client: "sdl-freerdp3",
+				Size: "1280x720", DynamicResolution: true, Scale: 100, Clipboard: true, Admin: true,
+			},
+		},
+		{
+			file: "xfreerdp3-admin.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Domain: "CORP", Client: "xfreerdp3",
+				Size: "1280x720", DynamicResolution: true, Scale: 100, Clipboard: true, Admin: true,
+			},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.file, func(t *testing.T) {

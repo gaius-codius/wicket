@@ -408,6 +408,18 @@ func TestList_FitsShortTerminal(t *testing.T) {
 	}
 }
 
+// The session line shows only a profile that asks for the admin session.
+func TestDetails_SessionOnlyWhenAdmin(t *testing.T) {
+	h := newHarness(t, "", nil)
+	for _, admin := range []bool{false, true} {
+		p := config.Profile{Name: "n", Host: "h", User: "u", Client: config.DefaultClient, Scale: 100, Clipboard: true, Admin: admin}
+		ds := h.m.details(p, true, true)
+		if got := slices.ContainsFunc(ds, func(d detail) bool { return d.key == "session" && d.value == "admin" }); got != admin {
+			t.Errorf("admin %v: details %v", admin, ds)
+		}
+	}
+}
+
 // The sharing line shows only a profile that changed what it shares, and
 // comes after the password line, so a card that fitted before this setting
 // existed still shows the password.

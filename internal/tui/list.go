@@ -467,6 +467,9 @@ func (m Model) details(p config.Profile, withHost, withLast bool) []detail {
 	if p.Client != "" && p.Client != config.DefaultClient {
 		ds = append(ds, detail{key: "client", value: p.Client})
 	}
+	if p.Admin {
+		ds = append(ds, detail{key: "session", value: "admin"})
+	}
 	text, st := m.presenceLine(p)
 	ds = append(ds, detail{key: "password", value: text, style: &st})
 	if p.Clipboard != config.DefaultClipboard || p.ShareHome || len(p.Shares) > 0 {

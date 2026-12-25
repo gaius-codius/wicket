@@ -54,10 +54,13 @@ func WriteSummary(w io.Writer, imported []config.Profile, dropped []config.Dropp
 }
 
 // details is the account a profile signs in as, then the settings an
-// import carried over that differ from a new profile's: the clipboard when it
-// is off, and each shared folder.
+// import carried over that differ from a new profile's: the admin session
+// when it is on, the clipboard when it is off, and each shared folder.
 func details(p config.Profile) string {
 	parts := []string{account(p)}
+	if p.Admin {
+		parts = append(parts, "admin session")
+	}
 	if !p.Clipboard {
 		parts = append(parts, "clipboard off")
 	}

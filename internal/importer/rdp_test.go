@@ -111,6 +111,42 @@ func TestParseRDP_Multimon(t *testing.T) {
 	}
 }
 
+// administrative session turns the admin session on, and its older name,
+// connect to console, does when it is alone. Anything but a number is as if
+// the key were missing.
+func TestParseRDP_Admin(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		lines string
+		want  bool
+	}{
+		{"administrative session:i:1\n", true},
+		{"Administrative Session:i: 1\n", true},
+		{"administrative session:i:0\n", false},
+		{"administrative session:i:yes\n", false},
+		{"", false},
+		{"connect to console:i:1\n", true},
+		{"connect to console:i:0\n", false},
+		{"administrative session:i:0\nconnect to console:i:1\n", false},
+		{"connect to console:i:0\nadministrative session:i:1\n", true},
+		{"administrative session:i:yes\nconnect to console:i:1\n", true},
+	} {
+		p, _, err := ParseRDP([]byte("full address:s:h\nusername:s:u\n"+tc.lines), "x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Admin != tc.want {
+			t.Errorf("%q: admin %v, want %v", tc.lines, p.Admin, tc.want)
+		}
+	}
+	for name, want := range map[string]bool{"admin.rdp": true, "plain.rdp": false} {
+		p, _, err := ParseRDPFile(filepath.Join("testdata", name))
+		if err != nil || p.Admin != want {
+			t.Errorf("%s: admin %v, want %v (err %v)", name, p.Admin, want, err)
+		}
+	}
+}
+
 // drives.rdp names folders in each form FreeRDP reads, among entries that are
 // not one local folder and are refused with the reason: "*", DynamicDrives,
 // "%", a drive letter, a relative path and a path with a comma. An empty

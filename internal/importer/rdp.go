@@ -263,6 +263,11 @@ func parseRDP(data []byte) (map[string]string, error) {
 		if strings.Contains(key, "password") {
 			continue
 		}
+		// FreeRDP reads these only as integers, so "audiocapturemode:s:1"
+		// asks for no microphone.
+		if (key == "audiomode" || key == "audiocapturemode") && !strings.EqualFold(strings.TrimSpace(parts[1]), "i") {
+			continue
+		}
 		vals[key] = value
 	}
 	return vals, sc.Err()

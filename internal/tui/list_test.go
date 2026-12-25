@@ -279,7 +279,7 @@ func TestSharingLine(t *testing.T) {
 		{config.Profile{ShareHome: true}, "home folder"},
 		{config.Profile{Clipboard: true, Printer: config.Printer{All: true}, ShareHome: true}, "clipboard · all printers · home folder"},
 		{config.Profile{Printer: config.Printer{Name: "Office"}}, "printer Office"},
-		{config.Profile{Clipboard: true, Sound: config.SoundLocal, Microphone: true, ShareHome: true}, "clipboard · sound played here · microphone · home folder"},
+		{config.Profile{Clipboard: true, Sound: config.SoundLocal, Microphone: true, ShareHome: true}, "microphone · clipboard · sound played here · home folder"},
 		{config.Profile{Sound: config.SoundRemote}, "sound played there"},
 		{config.Profile{Shares: []config.Share{{Path: "/tmp/docs", Name: "docs"}}}, "docs"},
 		{config.Profile{Clipboard: true, Shares: []config.Share{{Path: "/tmp/docs"}}}, "clipboard · docs"},

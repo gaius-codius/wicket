@@ -545,6 +545,11 @@ func displayLine(p config.Profile) string {
 // sharingLine says what the session shares with the remote machine.
 func sharingLine(p config.Profile) string {
 	var parts []string
+	// First, as a narrow window cuts the end of the line off, and this is the
+	// one that listens.
+	if p.Microphone {
+		parts = append(parts, "microphone")
+	}
 	if p.Clipboard {
 		parts = append(parts, "clipboard")
 	}
@@ -553,9 +558,6 @@ func sharingLine(p config.Profile) string {
 	}
 	if p.Sound != config.SoundOff {
 		parts = append(parts, p.Sound.String())
-	}
-	if p.Microphone {
-		parts = append(parts, "microphone")
 	}
 	if p.ShareHome {
 		parts = append(parts, "home folder")

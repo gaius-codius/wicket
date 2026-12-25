@@ -40,6 +40,9 @@ func TestParseRDP_Sound(t *testing.T) {
 		{"audiomode:i:0\naudiocapturemode:i:-1\n", config.SoundLocal, false, ""},
 		{"audiomode:i:0\naudiocapturemode:i:2\n", config.SoundLocal, false, "microphone"},
 		{"audiocapturemode:i:1\n", config.SoundOff, true, "sound"},
+		// The wrong type is no setting, and overrides none.
+		{"audiomode:i:2\naudiocapturemode:s:1\n", config.SoundOff, false, ""},
+		{"audiomode:i:1\naudiomode:s:0\naudiocapturemode:i:0\naudiocapturemode:b:1\n", config.SoundRemote, false, ""},
 	} {
 		p, _, err := ParseRDP([]byte("full address:s:h\nusername:s:u\n"+tc.lines), "work")
 		if err != nil {
@@ -72,6 +75,7 @@ func TestParseRemmina_Sound(t *testing.T) {
 		{"microphone= \n", config.SoundOff, false, ""},
 		{"microphone=false\n", config.SoundOff, false, ""},
 		{"microphone=1\n", config.SoundOff, true, ""},
+		{"microphone=0\n[REMMINA]\nmicrophone=1\nsound=local\n", config.SoundOff, false, ""},
 		{"microphone=sys:alsa,dev:hw:2\n", config.SoundOff, false, "microphone"},
 		{"sound=local\nmicrophone=sys:alsa\n", config.SoundLocal, false, "microphone"},
 	} {

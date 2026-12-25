@@ -24,7 +24,9 @@ func parseINISection(data []byte, section string) (map[string]string, error) {
 				in = false
 				continue
 			}
-			in = strings.EqualFold(line[1:end], section)
+			// GKeyFile tells [remmina] from [REMMINA], so a section of
+			// another case must not override a setting in this one.
+			in = line[1:end] == section
 			continue
 		}
 		if !in {

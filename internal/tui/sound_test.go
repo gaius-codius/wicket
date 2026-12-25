@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gaius-codius/wicket/internal/config"
@@ -33,6 +34,18 @@ func TestForm_SoundAndMicrophoneSave(t *testing.T) {
 		}
 		if p, _ := h.m.app.Cfg.Profile("work"); p.Sound != step.sound || p.Microphone != step.mic {
 			t.Fatalf("%+v saved sound %q, microphone %v", step, p.Sound, p.Microphone)
+		}
+	}
+}
+
+// The microphone shows in the details however much else is shared, in
+// every layout with room for details.
+func TestDetails_MicrophoneIsNotCutOff(t *testing.T) {
+	cfg := fixtureTOML("work", "h", "u") + "printer = true\nsound = \"local\"\nmicrophone = true\nshare_home = true\n"
+	for _, width := range []int{120, 100, 80, 60} {
+		out := stripANSI(sized(t, cfg, width, 30).render())
+		if !strings.Contains(out, "microphone") {
+			t.Errorf("width %d:\n%s", width, out)
 		}
 	}
 }

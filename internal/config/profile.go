@@ -51,6 +51,8 @@ type Profile struct {
 	// ShareHome offers the whole local home folder, read-write, to the
 	// remote machine as a drive.
 	ShareHome bool
+	// Printer is which local printers the remote machine can print to.
+	Printer Printer
 	// Admin asks a Windows server for its administrative session, once
 	// called the console session.
 	Admin bool

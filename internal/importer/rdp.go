@@ -92,6 +92,9 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 	if on, ok := rdpFlag(vals["redirectclipboard"]); ok {
 		p.Clipboard = on
 	}
+	if on, ok := rdpFlag(vals["redirectprinters"]); ok {
+		p.Printer.All = on
+	}
 	var refused []config.DroppedShare
 	p.Shares, refused = rdpDrives(vals["drivestoredirect"])
 	return config.Import{Profile: p, Refused: refused}, Skip{}, nil

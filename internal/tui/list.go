@@ -473,7 +473,7 @@ func (m Model) details(p config.Profile, withHost, withLast bool) []detail {
 	if p.Admin {
 		ds = append(ds, detail{key: "session", value: "admin"})
 	}
-	if p.Clipboard != config.DefaultClipboard || p.ShareHome || len(p.Shares) > 0 {
+	if p.Clipboard != config.DefaultClipboard || p.Printer.Shared() || p.ShareHome || len(p.Shares) > 0 {
 		ds = append(ds, detail{key: "sharing", value: sharingLine(p)})
 	}
 	return ds
@@ -547,6 +547,9 @@ func sharingLine(p config.Profile) string {
 	var parts []string
 	if p.Clipboard {
 		parts = append(parts, "clipboard")
+	}
+	if p.Printer.Shared() {
+		parts = append(parts, p.Printer.String())
 	}
 	if p.ShareHome {
 		parts = append(parts, "home folder")

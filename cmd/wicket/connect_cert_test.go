@@ -307,3 +307,29 @@ func connectOnTerminal(t *testing.T, home, answer string) (int, string) {
 	}
 	return code, out.String()
 }
+
+// A shared printer and a client that cannot print: connect names the printer,
+// and keeps the client's exit status.
+func TestConnect_NoPrintingSupport(t *testing.T) {
+	for _, tc := range []struct {
+		name, printer, build string
+		want                 bool
+	}{
+		{"cannot print", "printer = true\n", "WITH_CUPS=OFF", true},
+		{"can print", "printer = true\n", "WITH_CUPS=ON", false},
+		{"no printer", "", "WITH_CUPS=OFF", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			certConnectSetup(t, validTOML()+tc.printer, cliNewCert)
+			useStoredPassword(t, "pw")
+			t.Setenv("FAKERDP_BUILDCONFIG", tc.build)
+			got := runCLI(t, []string{"connect", "work"})
+			if got.code != 0 {
+				t.Fatalf("exit %d, stderr %q", got.code, got.stderr)
+			}
+			if said := strings.Contains(got.stderr, "built without printing support") && strings.Contains(got.stderr, "printer off"); said != tc.want {
+				t.Fatalf("named the printer %v, want %v: %q", said, tc.want, got.stderr)
+			}
+		})
+	}
+}

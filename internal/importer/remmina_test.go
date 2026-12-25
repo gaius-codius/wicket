@@ -338,3 +338,61 @@ func TestParseRemmina_Admin(t *testing.T) {
 		}
 	}
 }
+
+// Remmina shares every printer, or only the ones printer_overrides lists:
+// those must not come in as every printer, so they come in as none, noted.
+func TestParseRemmina_Printer(t *testing.T) {
+	t.Parallel()
+	const base = "[remmina]\nprotocol=RDP\nserver=h\nusername=u\n"
+	for _, tc := range []struct {
+		lines     string
+		all, note bool
+	}{
+		{"", false, false},
+		{"shareprinter=0\n", false, false},
+		{"shareprinter=1\n", true, false},
+		{"shareprinter=maybe\n", false, false},
+		{"shareprinter=1\nprinter_overrides= \n", true, false},
+		{"shareprinter=1\nprinter_overrides=\"A\":\"d\"\n", false, true},
+		{"shareprinter=0\nprinter_overrides=\"A\":\"d\"\n", false, false},
+	} {
+		p, _, err := ParseRemmina([]byte(base+tc.lines), "work.remmina")
+		if err != nil {
+			t.Fatal(err)
+		}
+		note := len(p.Refused) == 1 && p.Refused[0].Printer
+		if p.Printer != (config.Printer{All: tc.all}) || note != tc.note {
+			t.Errorf("%q: printer %+v, refused %+v", tc.lines, p.Printer, p.Refused)
+		}
+	}
+	for name, want := range map[string]bool{"printer.remmina": true, "windowed.remmina": false, "printer-overrides.remmina": false} {
+		p, _, err := ParseRemminaFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Printer != (config.Printer{All: want}) {
+			t.Errorf("%s: printer %+v, want all %v", name, p.Printer, want)
+		}
+	}
+}
+
+// The note reaches the summary, under the name the profile was given.
+func TestWriteSummary_Printer(t *testing.T) {
+	t.Parallel()
+	all, _, err := ParseRemminaFile(filepath.Join("testdata", "printer.remmina"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	some, _, err := ParseRemminaFile(filepath.Join("testdata", "printer-overrides.remmina"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	accepted, skipped, dropped := config.PlanProfiles([]config.Profile{{Name: "overrides"}}, []config.Import{all, some}, true)
+	var b strings.Builder
+	WriteSummary(&b, accepted, dropped, skipped)
+	for _, want := range []string{"printer (alice; all printers)", "overrides-2 (alice)", "\noverrides-2: printer left off: "} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("summary lacks %q:\n%s", want, b.String())
+		}
+	}
+}

@@ -426,3 +426,32 @@ func TestParseRDP_DriveSymlinkToHome(t *testing.T) {
 		t.Fatalf("refused %+v, want %+v", p.Refused, wantRefused)
 	}
 }
+
+func TestParseRDP_Printer(t *testing.T) {
+	t.Parallel()
+	for line, want := range map[string]bool{
+		"":                         false,
+		"redirectprinters:i:0\n":   false,
+		"redirectprinters:i:1\n":   true,
+		"redirectprinters:i:2\n":   true,
+		"redirectprinters:i:\n":    false,
+		"redirectprinters:s:yes\n": false,
+	} {
+		p, _, err := ParseRDP([]byte("full address:s:h\nusername:s:u\n"+line), "work")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Printer != (config.Printer{All: want}) {
+			t.Errorf("%q: printer %+v, want all %v", line, p.Printer, want)
+		}
+	}
+	for name, want := range map[string]bool{"printer.rdp": true, "plain.rdp": false} {
+		p, _, err := ParseRDPFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Printer != (config.Printer{All: want}) {
+			t.Errorf("%s: printer %+v, want all %v", name, p.Printer, want)
+		}
+	}
+}

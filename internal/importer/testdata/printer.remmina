@@ -1,0 +1,7 @@
+[remmina]
+name=printer
+protocol=RDP
+server=printer.example
+username=alice
+shareprinter=1
+printer_overrides=

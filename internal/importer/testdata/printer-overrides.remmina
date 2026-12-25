@@ -1,0 +1,7 @@
+[remmina]
+name=overrides
+protocol=RDP
+server=printer.example
+username=alice
+shareprinter=1
+printer_overrides="Office":"MS Publisher Imagesetter"

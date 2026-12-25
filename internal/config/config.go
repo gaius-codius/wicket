@@ -236,11 +236,14 @@ type Skip struct {
 }
 
 // DroppedShare is a shared folder left out of a profile an import accepts,
-// because a loaded config would refuse it. Profile is the name the profile
-// is imported under.
+// because a loaded config would refuse it, or a shared printer Wicket cannot
+// share as the file did. Profile is the name the profile is imported under.
 type DroppedShare struct {
 	Profile string
-	Path    string
+	// Path is the folder. It is empty for a printer.
+	Path string
+	// Printer is set when it is the printer setting that was left out.
+	Printer bool
 	Reason  string
 }
 

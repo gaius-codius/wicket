@@ -23,7 +23,8 @@ type Omission struct {
 // RDP is p as the text of a Microsoft .rdp file, with the settings it could
 // not write. It writes only what Windows Remote Desktop and FreeRDP both read
 // and wicket's importer reads back: the host, the account, the admin session, the
-// display, the clipboard and the shared folders. A profile holds no password, and RDP
+// display, the clipboard, whether all printers are shared, and the shared
+// folders. A profile holds no password, and RDP
 // writes neither the profile's id nor its client: the id names its keyring
 // entry, which another machine does not have.
 func RDP(p config.Profile) (string, []Omission) {
@@ -63,6 +64,12 @@ func RDP(p config.Profile) (string, []Omission) {
 	}
 	line("use multimon", "i", flag(p.Multimon))
 	line("redirectclipboard", "i", flag(p.Clipboard))
+
+	// One printer cannot be named, and 1 would share all of them.
+	line("redirectprinters", "i", flag(p.Printer.All))
+	if name := p.Printer.Name; name != "" {
+		omitted = append(omitted, Omission{"printer " + strconv.Quote(name), ".rdp shares all printers or none"})
+	}
 
 	drives, dropped := drives(p.Shares)
 	omitted = append(omitted, dropped...)

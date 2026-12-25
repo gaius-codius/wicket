@@ -118,7 +118,10 @@ files into wicket profiles; `wicket export rdp` writes them back out (see
 below). There is no sync.
 A turned-off clipboard, all monitors (`use multimon`), the admin session
 (`administrative session` or the older `connect to console`, and `console` in
-Remmina) and shared folders come across. "All drives" (`*`,
+Remmina), shared printers (`redirectprinters`, and `shareprinter` in Remmina)
+and shared folders come across. A Remmina profile that lists printers in
+`printer_overrides` shares only those, so its printer is left off and the
+summary says so. "All drives" (`*`,
 `DynamicDrives` in an `.rdp` file), Windows drive letters, the home folder
 (`%`, `~`), any folder that holds it, such as `/home` or `/`, and anything
 under `/proc` do not, nor does a folder with a link in it that leads to one
@@ -137,11 +140,11 @@ found but none was imported.
 file that Windows Remote Desktop and FreeRDP open, named after the profile
 with anything unsafe in a file name turned into `_`. It carries the host,
 user, domain, the admin session, size, full screen, all monitors, the
-clipboard and the shared folders, with `~` written out in full since FreeRDP
+clipboard, whether all printers are shared, and the shared folders, with `~` written out in full since FreeRDP
 does not expand it, and imports back into wicket as the same profile, named
 after the file, with the client the import picks. Passwords, the keyring and the profile's id are never written, and the
 files are readable only by you. Settings an `.rdp` file can't carry, such as
-`share_home`, a size in percent, the scale or a folder with `;`, `(` or `)` in
+`share_home`, a printer shared by name, a size in percent, the scale or a folder with `;`, `(` or `)` in
 its path, are named as left out, and so is a folder that connect would refuse
 to share, such as one that holds home. Windows Remote Desktop opens the file
 but cannot use the shared folders, which are paths on this machine.
@@ -177,12 +180,23 @@ host = "192.168.1.20"
 user = "jdoe"
 clipboard = false   # on unless turned off, as in FreeRDP
 multimon = true     # full screen across every monitor
+printer = true      # all your printers; "Office" shares only that one
 share_home = true   # your home folder as a drive on the remote machine
 shares = [
   { path = "~/Documents" },
   { path = "/data/projects", name = "projects" },
 ]
 ```
+
+`printer = true` shares every printer this machine has: the remote machine
+sees their names, and programs there can print to them without asking.
+`printer = "Office"` shares only the printer with that name, as `lpstat -e`
+lists it (`/printer` in FreeRDP). A name cannot hold a comma or a quote.
+Nothing is shared unless it is set. Wicket does not check that the printer
+exists: the remote machine is shown one either way, and printing to it fails.
+FreeRDP needs CUPS support built in. When a session with a printer ends and
+the client was built without it, Wicket says so; the exit status stays
+FreeRDP's own.
 
 `share_home` shares all of your home folder, read-write, dotfiles and
 `~/.ssh` included. It also shares wherever links in your home lead, `/`
@@ -246,8 +260,8 @@ theme = "auto"
 | `?` | Help |
 | `q`, Ctrl+C | Quit |
 
-Form: Ctrl+S saves, Esc cancels. ←/→ picks the scale and the client
-(`custom…` takes any binary name). Leave the password field empty to keep the
+Form: Ctrl+S saves, Esc cancels. ←/→ picks the scale, the printer (`named…`
+takes a printer's name) and the client (`custom…` takes any binary name). Leave the password field empty to keep the
 stored one; use `forget password` when editing to clear it.
 
 ## Sessions

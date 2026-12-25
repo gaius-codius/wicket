@@ -50,6 +50,12 @@ func main() {
 		helper()
 		return
 	}
+	// FAKERDP_BUILDCONFIG is the answer to /buildconfig, which connects to
+	// nothing and so leaves no record.
+	if len(os.Args) == 2 && os.Args[1] == "/buildconfig" {
+		fmt.Fprintln(os.Stdout, os.Getenv("FAKERDP_BUILDCONFIG"))
+		return
+	}
 	if path := os.Getenv("FAKERDP_PID"); path != "" {
 		_ = os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())), 0o600)
 	}

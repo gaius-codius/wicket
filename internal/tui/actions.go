@@ -241,7 +241,7 @@ func (a *App) commitSave(plan savePlan) (warnings []string, err error) {
 	if err := a.Cfg.UpsertChecked(plan.p, plan.oldName, plan.checked); err != nil {
 		return nil, err
 	}
-	warnings = append(warnings, a.rewroteWarning()...)
+	warnings = append(warnings, a.lostCommentsWarning()...)
 	if plan.old != nil && plan.old.Name != plan.p.Name && a.State != nil {
 		if err := a.State.Rename(plan.old.Name, plan.p.Name); err != nil {
 			warnings = append(warnings, "last_used: "+err.Error())
@@ -336,7 +336,7 @@ func (a *App) removeProfile(name string) (p config.Profile, warnings []string, e
 	if err := a.Cfg.Remove(name); err != nil {
 		return p, nil, err
 	}
-	warnings = append(warnings, a.rewroteWarning()...)
+	warnings = append(warnings, a.lostCommentsWarning()...)
 	if a.State != nil {
 		if err := a.State.Forget(name); err != nil {
 			warnings = append(warnings, "last_used: "+err.Error())
@@ -345,13 +345,17 @@ func (a *App) removeProfile(name string) (p config.Profile, warnings []string, e
 	return p, warnings, nil
 }
 
-// rewroteWarning says when a save could not edit config.toml in place and
-// wrote it out in full, which drops its comments and formatting. It happens
-// only for a layout the patch does not follow, and usually once: the
-// rewritten file is one it does.
-func (a *App) rewroteWarning() []string {
+// lostCommentsWarning says when a save lost comments. The usual case is one
+// that could not edit config.toml in place and wrote it out in full, which
+// drops its comments and formatting. It happens only for a layout the patch
+// does not follow, and usually once: the rewritten file is one it does. The
+// other is a comment inside a shares list the save changed.
+func (a *App) lostCommentsWarning() []string {
 	if a.Cfg.Rewrote() {
 		return []string{"config.toml was rewritten in full; its comments and formatting were not kept"}
+	}
+	if a.Cfg.LostShareComments() {
+		return []string{"some comments in the shares list in config.toml were lost, or may be beside another folder"}
 	}
 	return nil
 }

@@ -16,6 +16,7 @@ import (
 const (
 	keyGeneral  = "general"
 	keyProfiles = "profiles"
+	keyShares   = "shares"
 )
 
 var secretKeyNames = map[string]struct{}{
@@ -38,6 +39,10 @@ type document struct {
 	// Together they tell the patch what a save changed.
 	origProfiles []map[string]any
 	origIdx      []int
+
+	// lostComments is set by a patch that could not keep a comment inside a
+	// shares array, other than one beside a removed share.
+	lostComments bool
 }
 
 func parseDocument(data []byte) (*document, error) {
@@ -462,11 +467,12 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 		delete(out, "sound")
 	}
 	// shares follows the same rule: omit when empty so an untouched
-	// profile does not grow a key.
-	if len(p.Shares) == 0 {
-		delete(out, "shares")
-	} else {
-		out["shares"] = sharesToTOML(p.Shares, table["shares"])
+	// profile does not grow a key. An empty list someone wrote stays, as it
+	// may hold comments.
+	if len(p.Shares) > 0 {
+		out[keyShares] = sharesToTOML(p.Shares, table[keyShares])
+	} else if was, err := shareTables(table[keyShares]); err != nil || len(was) > 0 {
+		delete(out, keyShares)
 	}
 	return out
 }

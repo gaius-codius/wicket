@@ -33,10 +33,13 @@ var profileKeyOrder = []string{
 // saved. The scanner and the splicing are then free to be wrong about a file
 // they do not follow: the cost is the old behaviour, never a config that
 // says something the user did not save.
+//
+// d.lostComments is then whether the patch lost a comment all the same.
 func (d *document) render() (data []byte, patched bool, err error) {
 	if p, err := d.safePatch(); err == nil && d.matches(p) {
 		return p, true, nil
 	}
+	d.lostComments = false
 	full, err := d.encode()
 	if err != nil {
 		return nil, false, err
@@ -145,6 +148,7 @@ type edit struct {
 
 // patch applies the document's changes to the bytes it was read from.
 func (d *document) patch() ([]byte, error) {
+	d.lostComments = false
 	stmts, err := scanStatements(d.src)
 	if err != nil {
 		return nil, err
@@ -220,10 +224,11 @@ func (d *document) patch() ([]byte, error) {
 		if j < 0 {
 			continue
 		}
-		es, err := patchProfile(d.src, stmts, heads[j], d.origProfiles[j], d.profiles[k], nl)
+		es, lost, err := patchProfile(d.src, stmts, heads[j], d.origProfiles[j], d.profiles[k], nl)
 		if err != nil {
 			return nil, err
 		}
+		d.lostComments = d.lostComments || lost
 		edits = append(edits, es...)
 	}
 
@@ -345,8 +350,10 @@ func blockEnd(stmts []stmt, h int) int {
 
 // patchProfile edits the profile whose header is stmts[h] from old to now:
 // a changed value is replaced where it stands, a removed key loses its line,
-// and a new key goes after the profile's last key.
-func patchProfile(src []byte, stmts []stmt, h int, old, now map[string]any, nl string) ([]edit, error) {
+// and a new key goes after the profile's last key. lost reports whether that
+// lost a comment inside the shares array, other than one beside a removed
+// share.
+func patchProfile(src []byte, stmts []stmt, h int, old, now map[string]any, nl string) (edits []edit, lost bool, err error) {
 	from, to := ownSection(stmts, h)
 	find := func(key string) (int, bool) {
 		for i := from; i < to; i++ {
@@ -364,7 +371,6 @@ func patchProfile(src []byte, stmts []stmt, h int, old, now map[string]any, nl s
 	for k := range now {
 		keys[k] = true
 	}
-	var edits []edit
 	var added []string
 	for k := range keys {
 		ov, inOld := old[k]
@@ -380,27 +386,39 @@ func patchProfile(src []byte, stmts []stmt, h int, old, now map[string]any, nl s
 		// beyond a patch.
 		i, ok := find(k)
 		if !ok {
-			return nil, errLayout
+			return nil, false, errLayout
 		}
+		value := src[stmts[i].valStart:stmts[i].valEnd]
 		if !inNow {
+			if k == keyShares && losesComments(value) {
+				lost = true
+			}
 			edits = append(edits, edit{start: stmts[i].start, end: stmts[i].end})
 			continue
 		}
-		v, err := formatValue(nv)
+		v, l, err := replaceValue(value, k, ov, nv, nl)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
-		if lit, ok := literalString(src[stmts[i].valStart:stmts[i].valEnd], nv); ok {
-			v = lit
-		}
+		lost = lost || l
 		edits = append(edits, edit{start: stmts[i].valStart, end: stmts[i].valEnd, text: v})
 	}
 	if len(added) == 0 {
-		return edits, nil
+		return edits, lost, nil
 	}
+	e, err := addKeys(src, stmts, h, old, now, added, nl)
+	if err != nil {
+		return nil, false, err
+	}
+	return append(edits, e), lost, nil
+}
 
+// addKeys puts the keys added to the profile whose header is stmts[h] after
+// its last one.
+func addKeys(src []byte, stmts []stmt, h int, old, now map[string]any, added []string, nl string) (edit, error) {
 	// After the last key that stays: one whose line this save removes, a
 	// secret or a cleared key, would leave the new keys adrift.
+	from, to := ownSection(stmts, h)
 	at, indent := stmts[h].end, ""
 	for i := from; i < to; i++ {
 		st := stmts[i]
@@ -420,11 +438,30 @@ func patchProfile(src []byte, stmts []stmt, h int, old, now map[string]any, nl s
 	for _, k := range orderKeys(added) {
 		v, err := formatValue(now[k])
 		if err != nil {
-			return nil, err
+			return edit{}, err
 		}
 		b.WriteString(indent + k + " = " + v + nl)
 	}
-	return append(edits, edit{start: at, end: at, text: b.String()}), nil
+	return edit{start: at, end: at, text: b.String()}, nil
+}
+
+// replaceValue is what a save writes for a key that changes from old to now,
+// in place of src. lost reports whether it loses a comment inside the shares
+// array, other than one beside a removed share.
+func replaceValue(src []byte, key string, old, now any, nl string) (text string, lost bool, err error) {
+	if key == keyShares {
+		if text, lost, err := patchShares(src, old, now, nl); err == nil && writtenAs([]byte(text), now) {
+			return text, lost, nil
+		}
+		// The whole array is written anew, so that a patch that went wrong
+		// costs no more than that.
+		lost = hasComment(src)
+	}
+	if lit, ok := literalString(src, now); ok {
+		return lit, false, nil
+	}
+	text, err = formatValue(now)
+	return text, lost, err
 }
 
 // newProfileBlock is a [[profiles]] table for a profile added by a save.

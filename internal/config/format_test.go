@@ -629,9 +629,7 @@ func TestSave_SharesInPlace(t *testing.T) {
 	const (
 		head = "# mine\n[[profiles]]\nid = \"00000000-0000-4000-8000-000000000001\"\nname = \"work\" # why\nhost = \"h\"\n"
 		a    = `{ path = "/srv/a", readonly = true, "my key" = [1, 2] }`
-		// Rewritten, a share has its keys Wicket knows first, then the rest by name.
-		aWritten = `{ path = "/srv/a", "my key" = [1, 2], readonly = true }`
-		b        = `{ name = "bee", path = "/srv/b", note = "x" }`
+		b    = `{ name = "bee", path = "/srv/b", note = "x" }`
 	)
 	for _, tc := range []struct {
 		name, shares, want string
@@ -646,8 +644,14 @@ func TestSave_SharesInPlace(t *testing.T) {
 			func(p *Profile) { p.Shares = []Share{{Path: "/srv/c"}} },
 		},
 		{
-			"share added", "shares = [" + a + ", " + b + "] # keep\n", "shares = [" + aWritten + ", " + b + ", { path = \"/srv/c\" }] # keep\n",
+			"share added", "shares = [" + a + ", " + b + "] # keep\n", "shares = [" + a + ", " + b + ", { path = \"/srv/c\" }] # keep\n",
 			func(p *Profile) { p.Shares = append(p.Shares, Share{Path: "/srv/c"}) },
+		},
+		{
+			"renamed beside a comment",
+			"shares = [\n  " + a + ",  # keep\n  " + b + ",\n]\n",
+			"shares = [\n  " + a + ",  # keep\n  { name = \"cee\", path = \"/srv/b\", note = \"x\" },\n]\n",
+			func(p *Profile) { p.Shares[1].Name = "cee" },
 		},
 		{
 			"share removed", "shares = [" + a + ", " + b + "]\n", "shares = [" + b + "]\n",

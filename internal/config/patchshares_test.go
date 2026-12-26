@@ -126,7 +126,54 @@ func TestSave_CommentsInShares(t *testing.T) {
 			"comment inside a renamed share", "shares = [\n  { # why\n    path = \"/a\" }, # a\n]\n",
 			"shares = [\n  { name = \"n\", path = \"/a\" }, # a\n]\n", rename(0, "n"), true,
 		},
-		{"comment inside a removed share", "shares = [{ # why\n path = \"/a\" }, " + b + "]\n", "shares = [" + b + "]\n", drop(0), false},
+		{"comment inside a removed share", "shares = [{ # why\n path = \"/a\" }, " + b + "]\n", "shares = [" + b + "]\n", drop(0), true},
+		{"comment inside the only share removed", "shares = [{ # why\n path = \"/a\" }]\n", "", drop(0), true},
+		{
+			"two named shares re-pointed, one at the other's folder",
+			"shares = [\n  { name = \"docs\", path = \"/a\" }, # papers\n  { name = \"music\", path = \"/b\" }, # songs\n]\n",
+			"shares = [\n  { name = \"docs\", path = \"/b\" }, # papers\n  { name = \"music\", path = \"/c\" }, # songs\n]\n",
+			func(s []Share) []Share { return repoint(0, "/b")(repoint(1, "/c")(s)) }, false,
+		},
+		{
+			"re-pointed, then its old folder added again",
+			"shares = [\n  # top\n  { path = \"/a\" }, # first\n  " + b + ", # b\n]\n",
+			"shares = [\n  # top\n  { path = \"/srv/new\" },\n  " + b + ", # b\n  { path = \"/a\" }, # first\n]\n",
+			func(s []Share) []Share { return []Share{added, s[1], s[0]} }, false,
+		},
+		{
+			"put before a share with a comment above it",
+			"shares = [\n  { path = \"/a\" }, # a\n\n  # about b\n  " + b + ",\n]\n",
+			"shares = [\n\n  { path = \"/srv/new\" },\n  # about b\n  " + b + ",\n  { path = \"/a\" }, # a\n]\n",
+			func(s []Share) []Share { return []Share{added, s[1], s[0]} }, false,
+		},
+		{
+			"the lines of a removed share kept two apart",
+			"shares = [\n  { path = \"/a\" }, {\n    path = \"/x\"\n  }, " + b + ", # b\n]\n",
+			"shares = [\n  { path = \"/a\" }, \n" + b + ", # b\n]\n", drop(1), false,
+		},
+		{
+			"the last line of a removed share",
+			"shares = [\n  { path = \"/a\" }, {\n    path = \"/x\"\n  }, # x\n  " + b + ", # b\n]\n",
+			"shares = [\n  { path = \"/a\" },\n  " + b + ", # b\n]\n", drop(1), false,
+		},
+		{
+			"a comment moved to where a removed share spans lines",
+			"shares = [\n  { path = \"/a\" }, # a\n  " + b + ", {\n  path = \"/x\" },\n]\n",
+			"shares = [\n  " + b + ", { path = \"/a\" }, # a\n]\n",
+			func(s []Share) []Share { return []Share{s[1], s[0]} }, false,
+		},
+		{
+			"removed or re-pointed, no telling",
+			"shares = [\n  { path = \"/a\" }, # a\n  " + b + ", # b\n]\n",
+			"shares = [\n  { path = \"/srv/new\" }, # a\n]\n",
+			func([]Share) []Share { return []Share{added} }, true,
+		},
+		{
+			"no telling, but no comments",
+			"shares = [\n  { path = \"/a\" },\n  " + b + ",\n]\n",
+			"shares = [\n  { path = \"/srv/new\" },\n]\n",
+			func([]Share) []Share { return []Share{added} }, false,
+		},
 		{"every share removed", "shares = [\n  " + b + ", # b\n]\n", "", drop(0), false},
 		{"every share removed, other comments", "shares = [\n  # note\n  " + b + ",\n]\n", "", drop(0), true},
 		{"first of a commented list", "shares = [\n\t# none yet\n]\n", "shares = [\n\t# none yet\n\t{ path = \"/srv/new\" },\n]\n", add, false},
@@ -186,23 +233,38 @@ func TestSave_SharesEveryEdit(t *testing.T) {
 			t.Parallel()
 			src := fmt.Sprintf(layout, item[0], item[1], item[2])
 			for _, list := range lists {
-				got, d := saveShares(t, "shares = "+src+"\n", func([]Share) []Share { return list })
-				if d.lostComments {
-					// Only a list with nothing left in its old place.
-					if slices.Contains(list[:1], pool[0]) {
-						t.Fatalf("%v: lost comments:\n%s", list, got)
-					}
-					continue
-				}
-				for i, s := range pool[:3] {
-					if slices.Contains(list, s) {
-						keepsComments(t, src, got, item[i])
-					}
-				}
-				keepsComments(t, src, got, "")
+				checkSharesEdit(t, src, item, pool, list)
 			}
 		})
 	}
+}
+
+// checkSharesEdit saves list over the array src, which holds item, the first
+// three of pool.
+func checkSharesEdit(t *testing.T, src string, item []string, pool, list []Share) {
+	t.Helper()
+	has := func(i int) bool { return slices.Contains(list, pool[i]) }
+	if has(1) && has(4) {
+		return // two of one name, which a save refuses
+	}
+	got, d := saveShares(t, "shares = "+src+"\n", func([]Share) []Share { return list })
+	// Only when a share like none of those gone may be any of them.
+	gone := 0
+	for _, g := range []bool{!has(0) && !has(3), !has(1) && !has(4), !has(2)} {
+		if g {
+			gone++
+		}
+	}
+	if d.lostComments && (gone < 2 || !has(5) && (!has(3) || !has(0))) {
+		t.Fatalf("%v: says comments were lost:\n%s", list, got)
+	}
+	var stay []string
+	for i := range item {
+		if has(i) {
+			stay = append(stay, item[i])
+		}
+	}
+	keepsComments(t, src, got, stay)
 }
 
 // shareLists is every ordered list of one to most different shares of pool.
@@ -226,17 +288,34 @@ func shareLists(pool []Share, most int) [][]Share {
 	return lists
 }
 
-// keepsComments checks that got has the comments on the lines of src that
-// hold item, or with no item, on the lines that hold no share.
-func keepsComments(t *testing.T, src, got, item string) {
+// keepsComments checks that every comment of src is in got: those beside
+// one of the shares in stay still beside one of them, and those beside no
+// share.
+func keepsComments(t *testing.T, src, got string, stay []string) {
 	t.Helper()
+	beside := func(line string) []string {
+		var out []string
+		for _, item := range stay {
+			if strings.Contains(line, item) {
+				out = append(out, item)
+			}
+		}
+		return out
+	}
 	for line := range strings.SplitSeq(src, "\n") {
 		_, comment, ok := strings.Cut(strings.TrimSpace(line), "# ")
-		if !ok || item == "" && strings.Contains(line, "path") || !strings.Contains(line, item) {
+		was := beside(line)
+		if !ok || strings.Contains(line, "path") && len(was) == 0 {
 			continue
 		}
-		if !strings.Contains(got, "# "+comment) {
-			t.Fatalf("lost %q:\n%s", comment, got)
+		kept := false
+		for l := range strings.SplitSeq(got, "\n") {
+			if strings.HasSuffix(strings.TrimSpace(l), "# "+comment) {
+				kept = len(was) == 0 || strings.Count(line, "path") > 1 || slices.ContainsFunc(was, func(s string) bool { return strings.Contains(l, s) })
+			}
+		}
+		if !kept {
+			t.Fatalf("lost or misplaced %q:\n%s", comment, got)
 		}
 	}
 }
@@ -248,7 +327,7 @@ func FuzzPatchShares(f *testing.F) {
 		"[]", "[ # none\n]", "[{ path = \"/a\" }, # a\n { name = 'b', path = '''/b''' } # b\n]",
 		"[\r\n{path=\"/a\"}\r\n,#x\r\n{path=\"/b\",#in\r\nk=1}\r\n]", "[{path=\"/a\",password=\"x\"},{path=\"/a\"},]",
 	} {
-		for op := range uint8(5) {
+		for op := range uint8(7) {
 			f.Add(s, op)
 		}
 	}
@@ -265,19 +344,8 @@ func FuzzPatchShares(f *testing.F) {
 		if err != nil {
 			return
 		}
-		removes := false
-		switch n := len(p.Shares); {
-		case op%5 == 0 || n == 0:
-			p.Shares = append(p.Shares, Share{Path: "/fuzz"})
-		case op%5 == 1:
-			p.Shares[n/2].Name += "x"
-		case op%5 == 2:
-			p.Shares[n/2].Path += "/x"
-		case op%5 == 3:
-			p.Shares, removes = slices.Delete(p.Shares, n/2, n/2+1), true
-		default:
-			p.Shares = append(p.Shares[1:], p.Shares[0])
-		}
+		var removes bool
+		p.Shares, removes = fuzzShares(p.Shares, op)
 		want := sharesToTOML(p.Shares, old)
 		value, err := scanStatements([]byte("v = " + src))
 		if err != nil || len(value) != 1 {
@@ -286,7 +354,7 @@ func FuzzPatchShares(f *testing.F) {
 		src = string([]byte("v = " + src)[value[0].valStart:value[0].valEnd])
 		out, lost, err := patchShares([]byte(src), old, want, "\n")
 		if err != nil {
-			return
+			t.Fatal(err)
 		}
 		got, err := parseDocument([]byte("v = " + out + "\n"))
 		if err != nil || !sameValue(got.extras["v"], want) {
@@ -304,4 +372,41 @@ func FuzzPatchShares(f *testing.F) {
 			t.Fatalf("%d comments became %d:\n%s", len(a.comments), len(b.comments), out)
 		}
 	})
+}
+
+// fuzzShares changes s one of a few ways, and says whether that removed one.
+func fuzzShares(s []Share, op uint8) (out []Share, removes bool) {
+	n, fresh := len(s), Share{Path: "/fuzz"}
+	switch op % 7 {
+	case 1:
+		if n > 0 {
+			s[n/2].Name += "x"
+			return s, false
+		}
+	case 2:
+		if n > 0 {
+			s[n/2].Path += "/x"
+			return s, false
+		}
+	case 3:
+		if n > 0 {
+			return slices.Delete(s, n/2, n/2+1), true
+		}
+	case 4:
+		if n > 1 {
+			s[1].Path += "/x"
+			return append(s[1:], fresh), true
+		}
+	case 5:
+		if n > 0 {
+			first := s[0]
+			s[0] = fresh
+			return append(s, first), false
+		}
+	case 6:
+		if n > 0 {
+			return append(s[1:], s[0]), false
+		}
+	}
+	return append(s, fresh), false
 }

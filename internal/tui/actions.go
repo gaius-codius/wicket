@@ -355,7 +355,7 @@ func (a *App) lostCommentsWarning() []string {
 		return []string{"config.toml was rewritten in full; its comments and formatting were not kept"}
 	}
 	if a.Cfg.LostShareComments() {
-		return []string{"some comments inside the shares list in config.toml were not kept"}
+		return []string{"check the comments in the shares list in config.toml: not all could be kept beside their folders"}
 	}
 	return nil
 }

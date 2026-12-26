@@ -450,10 +450,11 @@ func addKeys(src []byte, stmts []stmt, h int, old, now map[string]any, added []s
 // array, other than one beside a removed share.
 func replaceValue(src []byte, key string, old, now any, nl string) (text string, lost bool, err error) {
 	if key == keyShares {
-		if text, lost, err := patchShares(src, old, now, nl); err == nil {
+		if text, lost, err := patchShares(src, old, now, nl); err == nil && writtenAs([]byte(text), now) {
 			return text, lost, nil
 		}
-		// The whole array is written anew.
+		// The whole array is written anew, so that a patch that went wrong
+		// costs no more than that.
 		lost = hasComment(src)
 	}
 	if lit, ok := literalString(src, now); ok {

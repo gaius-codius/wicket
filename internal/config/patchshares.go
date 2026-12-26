@@ -124,14 +124,21 @@ func losesComments(src []byte) bool {
 			return true
 		}
 	}
+	for i := range a.items {
+		if hasComment(a.text(i)) {
+			return true
+		}
+	}
 	return false
 }
 
 // patchShares is src, a profile's shares array, edited to hold now in place
 // of old. A share that did not change stays as written, on its line and with
 // the comment beside it. One that did is written anew in the same place, and
-// new ones go at the end. A removed share takes the comment beside it along;
-// every other comment stays. lost reports whether one could not.
+// a new one goes after the share before it. A removed share takes the comment
+// beside it along; every other comment stays. lost reports whether one could
+// not: one inside the table of a share that went or changed, or one that may
+// now be beside the wrong share.
 func patchShares(src []byte, old, now any, nl string) (text string, lost bool, err error) {
 	a, err := scanArray(src)
 	if err != nil {
@@ -155,12 +162,13 @@ func patchShares(src []byte, old, now any, nl string) (text string, lost bool, e
 			nl = "\r\n"
 		}
 	}
-	from, kept := shareSources(was, want)
-	if kept == 0 && len(was) > 0 && len(want) > 0 {
-		return "", false, errLayout
-	}
 
-	p := &arrayPatch{arrayLayout: a, drop: make([]bool, len(src)), insert: map[int]string{}}
+	from, inPlace, guessed := shareSources(was, want)
+	p := &arrayPatch{
+		arrayLayout: a, nl: nl, stays: make([]bool, len(was)),
+		drop: make([]bool, len(src)), insert: map[int]string{},
+	}
+	used := make([]bool, len(was))
 	texts := make([]string, len(want))
 	for j, m := range want {
 		var l bool
@@ -168,28 +176,19 @@ func patchShares(src []byte, old, now any, nl string) (text string, lost bool, e
 			return "", false, err
 		}
 		lost = lost || l
-	}
-	stays := make([]bool, len(was))
-	for j, i := range from[:kept] {
-		stays[i] = true
-		p.replace(a.items[i], texts[j])
-	}
-	carried := p.dropComments(stays, from, kept)
-	for i, it := range a.items {
-		if !stays[i] {
-			p.remove(it.start, it.end)
-			p.removeComma(it)
+		if from[j] >= 0 {
+			used[from[j]] = true
+			p.stays[from[j]] = inPlace[j]
 		}
 	}
-	trailing := len(a.items) > 0 && a.items[len(a.items)-1].comma >= 0
-	switch {
-	case kept == 0:
-		p.fill(texts, nl)
-	case kept < len(want):
-		p.add(a.items[from[kept-1]], texts[kept:], carried[kept:], trailing, nl)
-	case !trailing:
-		p.removeComma(a.items[from[kept-1]])
+	for i := range was {
+		lost = lost || !used[i] && hasComment(a.text(i))
 	}
+	for _, c := range a.comments {
+		// Beside the wrong share, for all this can tell.
+		lost = lost || slices.ContainsFunc(a.beside(c), func(i int) bool { return slices.Contains(guessed, i) })
+	}
+	p.edit(texts, p.dropComments(from, inPlace), from, inPlace)
 	return p.apply(), lost, nil
 }
 
@@ -204,80 +203,153 @@ func (a *arrayLayout) shareText(i int, m map[string]any) (text string, lost bool
 	return text, i >= 0 && hasComment(a.text(i)), err
 }
 
-// writtenAs reports whether a share's text reads as m. It does not when the
-// share changed, nor when it holds a secret, which the load strips from m.
-func writtenAs(text []byte, m map[string]any) bool {
+// writtenAs reports whether text reads as v. For a share it does not when the
+// share changed, nor when it holds a secret, which the load strips from v.
+func writtenAs(text []byte, v any) bool {
 	var got map[string]any
 	if _, err := toml.Decode("v = "+string(text), &got); err != nil {
 		return false
 	}
-	return sameValue(got["v"], m)
+	return sameValue(got["v"], v)
 }
 
-// shareSources says which of was each of want came from, or -1. The first
-// kept of want are in the order of the shares they came from, so they can
-// stay where they are; the rest go after them.
+// shareSources says which of was each of want came from, or -1, and which of
+// want can stay in the place of the share it came from: those are in the same
+// order in both lists.
 //
 // The form does not say what was done to a share, so this goes by what it
-// left: the same share, one with the same folder, one with the same name, and
-// then one in the same place. The last cannot tell a share pointed at another
-// folder from one removed and another added there. It takes it as the former,
-// which keeps the comment.
-func shareSources(was, want []map[string]any) (from []int, kept int) {
-	from = make([]int, len(want))
-	for j := range from {
-		from[j] = -1
+// left: the same share, then one with the same folder or name, and then one in
+// the same place. The last cannot tell a share pointed at another folder from
+// one removed and another added there. It takes it as the former, which keeps
+// the comment. When it had to choose which share that was, since another one
+// went as well, guessed lists them all.
+func shareSources(was, want []map[string]any) (from []int, inPlace []bool, guessed []int) {
+	from = alignShares(was, want)
+	inPlace, used := make([]bool, len(want)), make([]bool, len(was))
+	for j, i := range from {
+		if i >= 0 {
+			inPlace[j], used[i] = true, true
+		}
 	}
-	taken := make([]bool, len(was))
-	matchShares(was, want, from, taken)
+	findMoved(was, want, from, used)
 	prev := -1
 	for j := range want {
 		if from[j] < 0 {
-			from[j] = nextShare(taken, prev, from[j+1:])
+			if i := freeBetween(used, prev, nextInPlace(from, inPlace, j, len(was))); i >= 0 {
+				from[j], inPlace[j], used[i] = i, true, true
+				guessed = append(guessed, i)
+			}
 		}
-		if from[j] <= prev {
-			break
+		if inPlace[j] {
+			prev = from[j]
 		}
-		taken[from[j]] = true
-		prev, kept = from[j], j+1
 	}
-	return from, kept
+	if !slices.Contains(used, false) {
+		return from, inPlace, nil
+	}
+	if len(guessed) > 0 {
+		for i := range was {
+			if !used[i] {
+				guessed = append(guessed, i)
+			}
+		}
+	}
+	return from, inPlace, guessed
 }
 
-// matchShares sets from for the shares that can be told by what they hold,
-// the surest match first.
-func matchShares(was, want []map[string]any, from []int, taken []bool) {
-	for _, same := range []func(a, b map[string]any) bool{
+// nextInPlace is where the first share in place after want[j] is, or end.
+func nextInPlace(from []int, inPlace []bool, j, end int) int {
+	for k := j + 1; k < len(from); k++ {
+		if inPlace[k] {
+			return from[k]
+		}
+	}
+	return end
+}
+
+// freeBetween is the first share after prev and before next that is not used,
+// or -1.
+func freeBetween(used []bool, prev, next int) int {
+	for i := prev + 1; i < next; i++ {
+		if !used[i] {
+			return i
+		}
+	}
+	return -1
+}
+
+// alignShares pairs shares that are in the same order in both lists: as many
+// unchanged ones as it can, then as many with the same folder or name. It
+// returns the one of was each of want is paired with, or -1.
+func alignShares(was, want []map[string]any) []int {
+	const alike, unchanged = 1, 1 << 20
+	score := make([][]int, len(was))
+	inWant, inWas := make([]bool, len(was)), make([]bool, len(want))
+	for i := range was {
+		score[i] = make([]int, len(want))
+		for j := range want {
+			if sameValue(was[i], want[j]) {
+				score[i][j], inWant[i], inWas[j] = unchanged, true, true
+			}
+		}
+	}
+	// best[i][j] is the best total for was[i:] and want[j:].
+	best := make([][]int, len(was)+1)
+	for i := range best {
+		best[i] = make([]int, len(want)+1)
+	}
+	for i := range slices.Backward(was) {
+		for j := range slices.Backward(want) {
+			// One that is in both lists unchanged is not what another became.
+			if !inWant[i] && !inWas[j] && alikeShares(was[i], want[j]) {
+				score[i][j] = alike
+			}
+			best[i][j] = max(best[i+1][j], best[i][j+1])
+			if n := score[i][j]; n > 0 {
+				best[i][j] = max(best[i][j], n+best[i+1][j+1])
+			}
+		}
+	}
+	from := make([]int, len(want))
+	for j := range from {
+		from[j] = -1
+	}
+	for i, j := 0, 0; i < len(was) && j < len(want); {
+		n := score[i][j]
+		switch {
+		case n > 0 && best[i][j] == n+best[i+1][j+1]:
+			from[j] = i
+			i++
+			j++
+		case best[i][j] == best[i+1][j]:
+			i++
+		default:
+			j++
+		}
+	}
+	return from
+}
+
+// findMoved sets from for the shares that are not in the place of the one
+// they came from, such as one removed and then added again.
+func findMoved(was, want []map[string]any, from []int, used []bool) {
+	for _, match := range []func(a, b map[string]any) bool{
 		func(a, b map[string]any) bool { return sameValue(a, b) },
-		func(a, b map[string]any) bool { return sameText(a["path"], b["path"]) },
-		func(a, b map[string]any) bool { return sameText(a["name"], b["name"]) },
+		alikeShares,
 	} {
 		for j := range want {
 			for i := range was {
-				if from[j] < 0 && !taken[i] && same(was[i], want[j]) {
-					from[j], taken[i] = i, true
+				if from[j] < 0 && !used[i] && match(was[i], want[j]) {
+					from[j], used[i] = i, true
 				}
 			}
 		}
 	}
 }
 
-// nextShare is the first share not taken after prev and before the next one
-// whose place is known, going by after, or -1.
-func nextShare(taken []bool, prev int, after []int) int {
-	end := len(taken)
-	for _, i := range after {
-		if i > prev {
-			end = i
-			break
-		}
-	}
-	for i := prev + 1; i < end; i++ {
-		if !taken[i] {
-			return i
-		}
-	}
-	return -1
+// alikeShares reports whether two shares have the same folder or name.
+func alikeShares(a, b map[string]any) bool {
+	return sameText(a["path"], b["path"]) || sameText(a["name"], b["name"])
 }
 
 // sameText reports whether a and b are the same string, going by what the
@@ -293,8 +365,48 @@ func sameText(a, b any) bool {
 // the byte at its offset.
 type arrayPatch struct {
 	*arrayLayout
+	nl     string
+	stays  []bool // the values that stay in their place
 	drop   []bool
 	insert map[int]string
+}
+
+// edit makes the array hold texts: those in place where the value they came
+// from is, and the others, with their comments, after the one before them.
+func (p *arrayPatch) edit(texts, comments []string, from []int, inPlace []bool) {
+	for i, it := range p.items {
+		if !p.stays[i] {
+			p.unjoin(i)
+			p.remove(it.start, it.end)
+			p.removeComma(it)
+		}
+	}
+	trailing := len(p.items) > 0 && p.items[len(p.items)-1].comma >= 0
+	last := -1 // the value in place that comes before
+	for j := 0; j < len(texts); {
+		if inPlace[j] {
+			last = from[j]
+			p.replace(last, texts[j])
+			j++
+			continue
+		}
+		end := j
+		for end < len(texts) && !inPlace[end] {
+			end++
+		}
+		switch {
+		case last >= 0:
+			p.add(p.items[last], texts[j:end], comments[j:end], trailing || end < len(texts))
+		case end < len(texts):
+			p.addFirst(p.items[from[end]], texts[j:end], comments[j:end])
+		default:
+			p.fill(texts)
+		}
+		j = end
+	}
+	if last >= 0 && inPlace[len(texts)-1] && !trailing {
+		p.removeComma(p.items[last])
+	}
 }
 
 func (p *arrayPatch) remove(start, end int) {
@@ -303,11 +415,31 @@ func (p *arrayPatch) remove(start, end int) {
 	}
 }
 
-// replace puts text in the place of a value, if it is not what is there.
-func (p *arrayPatch) replace(it arrayItem, text string) {
-	if text != string(p.src[it.start:it.end]) {
+// replace puts text in the place of value i, if it is not what is there.
+func (p *arrayPatch) replace(i int, text string) {
+	it := p.items[i]
+	if text != string(p.text(i)) {
+		p.unjoin(i)
 		p.remove(it.start, it.end)
-		p.insert[it.start] = text
+		p.insert[it.start] += text
+	}
+}
+
+// unjoin puts a newline before value i when that goes, or becomes one line,
+// and its lines were what kept two values that stay apart.
+func (p *arrayPatch) unjoin(i int) {
+	it := p.items[i]
+	if bytes.IndexByte(p.text(i), '\n') < 0 {
+		return
+	}
+	from, to := p.lineStart(it.start), p.lineEnd(it.end)
+	before, after := false, false
+	for k, o := range p.items {
+		before = before || p.stays[k] && k < i && o.end > from
+		after = after || p.stays[k] && k > i && o.start < to
+	}
+	if before && after {
+		p.insert[it.start] += p.nl
 	}
 }
 
@@ -330,20 +462,16 @@ func (p *arrayPatch) removeComma(it arrayItem) {
 // dropComments drops the comments that are only beside shares that leave
 // their place. One beside a share that moves goes with it: carried has it at
 // the share's place in the new list.
-func (p *arrayPatch) dropComments(stays []bool, from []int, kept int) (carried []string) {
+func (p *arrayPatch) dropComments(from []int, inPlace []bool) (carried []string) {
 	carried = make([]string, len(from))
 	for _, c := range p.comments {
 		beside := p.beside(c)
-		leaves := len(beside) > 0
-		for _, i := range beside {
-			leaves = leaves && !stays[i]
-		}
-		if !leaves {
+		if len(beside) == 0 || slices.ContainsFunc(beside, func(i int) bool { return p.stays[i] }) {
 			continue
 		}
 		p.remove(c.start, c.end)
-		for j := kept; j < len(from); j++ {
-			if slices.Contains(beside, from[j]) {
+		for j, i := range from {
+			if !inPlace[j] && slices.Contains(beside, i) {
 				carried[j] = string(p.src[c.start:c.end])
 				break
 			}
@@ -352,9 +480,10 @@ func (p *arrayPatch) dropComments(stays []bool, from []int, kept int) (carried [
 	return carried
 }
 
-// add puts new values after last, the last one that stays: each on a line of
-// its own when last is, else on the same line.
-func (p *arrayPatch) add(last arrayItem, texts, comments []string, trailing bool, nl string) {
+// add puts new values after last, one that stays: each on a line of its own
+// when last is, else on the same line. comma says whether the last of them
+// needs a comma after it.
+func (p *arrayPatch) add(last arrayItem, texts, comments []string, comma bool) {
 	lineStart, lineEnd := p.lineStart(last.start), p.lineEnd(last.end)
 	at := last.end
 	if last.comma >= 0 && last.comma < lineEnd {
@@ -369,6 +498,9 @@ func (p *arrayPatch) add(last arrayItem, texts, comments []string, trailing bool
 	if !ownLine {
 		indent = "  "
 	}
+	if p.shareLine(last, lineEnd) {
+		ownLine, lineEnd = false, len(p.src)
+	}
 	if lineEnd < len(p.src) {
 		// The line ends in the array, after a comment perhaps.
 		ownLine = true
@@ -380,27 +512,72 @@ func (p *arrayPatch) add(last arrayItem, texts, comments []string, trailing bool
 	var b strings.Builder
 	for i, text := range texts {
 		if ownLine {
-			b.WriteString(nl + indent)
+			b.WriteString(p.nl + indent)
 		} else {
 			b.WriteString(" ")
 		}
 		b.WriteString(text)
-		if i < len(texts)-1 || trailing {
+		if i < len(texts)-1 || comma {
 			b.WriteString(",")
 		}
 		if comments[i] != "" {
 			b.WriteString(" " + comments[i])
 			// Nothing else can follow a comment on its line.
 			if i == len(texts)-1 && lineEnd == len(p.src) || !ownLine {
-				b.WriteString(nl)
+				b.WriteString(p.nl)
 			}
 		}
 	}
 	p.insert[at] += b.String()
 }
 
+// shareLine reports whether the line of value it, which ends at lineEnd, has
+// to stay as it is after the value: another that stays is on it, or one that
+// starts on it ends further down.
+func (p *arrayPatch) shareLine(it arrayItem, lineEnd int) bool {
+	for k, o := range p.items {
+		if o.start > it.start && o.start < lineEnd && (p.stays[k] || o.end > lineEnd) {
+			return true
+		}
+	}
+	return false
+}
+
+// addFirst puts new values before first, the first one that stays: each on a
+// line of its own when first is, above the comment lines right over it, else
+// on the same line.
+func (p *arrayPatch) addFirst(first arrayItem, texts, comments []string) {
+	at := p.lineStart(first.start)
+	indent := string(p.src[at:first.start])
+	ownLine := at > 0 && strings.Trim(indent, " \t") == ""
+	if ownLine {
+		for {
+			above := p.lineStart(at - 1)
+			if above == 0 || !bytes.HasPrefix(bytes.TrimLeft(p.src[above:at], " \t"), []byte("#")) {
+				break
+			}
+			at = above
+		}
+	} else {
+		at, indent = first.start, ""
+	}
+	var b strings.Builder
+	for i, text := range texts {
+		b.WriteString(indent + text + ",")
+		if comments[i] != "" {
+			b.WriteString(" " + comments[i])
+		}
+		if ownLine || comments[i] != "" {
+			b.WriteString(p.nl)
+		} else {
+			b.WriteString(" ")
+		}
+	}
+	p.insert[at] = b.String() + p.insert[at]
+}
+
 // fill puts values in an array that has none.
-func (p *arrayPatch) fill(texts []string, nl string) {
+func (p *arrayPatch) fill(texts []string) {
 	end := len(p.src) - 1
 	at := p.lineStart(end)
 	if at == 0 {
@@ -416,28 +593,54 @@ func (p *arrayPatch) fill(texts []string, nl string) {
 	}
 	var b strings.Builder
 	for _, text := range texts {
-		b.WriteString(indent + text + "," + nl)
+		b.WriteString(indent + text + "," + p.nl)
 	}
 	p.insert[at] = b.String()
 }
 
-// apply is the array with the changes made. A line they leave blank goes.
+// trimLine drops the blanks at the end of the line src[start:end], and its
+// newline too when nothing else is left of it.
+func (p *arrayPatch) trimLine(start, end int) {
+	if end == len(p.src) {
+		return
+	}
+	i := end
+	if i > start && p.src[i-1] == '\r' && !p.drop[i-1] {
+		i--
+	}
+	eol := i
+	for ; i > start; i-- {
+		text, put := p.insert[i]
+		if strings.HasSuffix(text, "\n") {
+			p.remove(i, end+1)
+			return
+		}
+		if put || !p.drop[i-1] && p.src[i-1] != ' ' && p.src[i-1] != '\t' {
+			p.remove(i, eol)
+			return
+		}
+	}
+	if _, put := p.insert[start]; put {
+		p.remove(start, eol)
+		return
+	}
+	p.remove(start, end+1)
+}
+
+// apply is the array with the changes made. A line they leave blank goes, and
+// so do blanks they leave at the end of one.
 func (p *arrayPatch) apply() string {
 	for start := 0; start < len(p.src); {
-		end := p.lineEnd(start)
-		if end < len(p.src) {
+		// Up to the next newline that stays.
+		end, dropped := start, false
+		for end < len(p.src) && (p.drop[end] || p.src[end] != '\n') {
+			dropped = dropped || p.drop[end]
 			end++
 		}
-		dropped, blank := false, true
-		for i := start; i < end; i++ {
-			_, put := p.insert[i]
-			dropped = dropped || p.drop[i]
-			blank = blank && !put && (p.drop[i] || strings.IndexByte(" \t\r\n", p.src[i]) >= 0)
+		if dropped {
+			p.trimLine(start, end)
 		}
-		if dropped && blank {
-			p.remove(start, end)
-		}
-		start = end
+		start = end + 1
 	}
 	var b strings.Builder
 	for i, c := range p.src {

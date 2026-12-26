@@ -473,7 +473,7 @@ func (m Model) details(p config.Profile, withHost, withLast bool) []detail {
 	if p.Admin {
 		ds = append(ds, detail{key: "session", value: "admin"})
 	}
-	if p.Clipboard != config.DefaultClipboard || p.Printer.Shared() || p.ShareHome || len(p.Shares) > 0 {
+	if p.Clipboard != config.DefaultClipboard || p.Printer.Shared() || p.Sound != config.SoundOff || p.Microphone || p.ShareHome || len(p.Shares) > 0 {
 		ds = append(ds, detail{key: "sharing", value: sharingLine(p)})
 	}
 	return ds
@@ -545,11 +545,19 @@ func displayLine(p config.Profile) string {
 // sharingLine says what the session shares with the remote machine.
 func sharingLine(p config.Profile) string {
 	var parts []string
+	// First, as a narrow window cuts the end of the line off, and this is the
+	// one that listens.
+	if p.Microphone {
+		parts = append(parts, "microphone")
+	}
 	if p.Clipboard {
 		parts = append(parts, "clipboard")
 	}
 	if p.Printer.Shared() {
 		parts = append(parts, p.Printer.String())
+	}
+	if p.Sound != config.SoundOff {
+		parts = append(parts, p.Sound.String())
 	}
 	if p.ShareHome {
 		parts = append(parts, "home folder")

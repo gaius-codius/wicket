@@ -118,17 +118,23 @@ files into wicket profiles; `wicket export rdp` writes them back out (see
 below). There is no sync.
 A turned-off clipboard, all monitors (`use multimon`), the admin session
 (`administrative session` or the older `connect to console`, and `console` in
-Remmina), shared printers (`redirectprinters`, and `shareprinter` in Remmina)
-and shared folders come across. A Remmina profile that lists printers in
-`printer_overrides` shares only those, so its printer is left off and the
-summary says so. "All drives" (`*`,
-`DynamicDrives` in an `.rdp` file), Windows drive letters, the home folder
-(`%`, `~`), any folder that holds it, such as `/home` or `/`, and anything
-under `/proc` do not, nor does a folder with a link in it that leads to one
-of those; turn on `share_home` yourself if you want home shared.
-Nor does a relative path, or a folder a config could not hold, such as a
-path with a comma or a control character in it, or a second folder shared
-under the same name. The summary names each folder left out and why.
+Remmina), shared printers (`redirectprinters`, and `shareprinter` in Remmina),
+sound (`audiomode`, and `sound` in Remmina), the microphone
+(`audiocapturemode`, and `microphone` in Remmina) and shared folders come
+across. An `.rdp` file with no `audiomode` imports with the sound off, though
+Windows Remote Desktop would play it here. Remmina 1.4.12 and later also turn
+the microphone on with local sound; it is left off unless the file turns it
+on, and also when the file sets options for it, such as which microphone. The
+summary says when either was left off. A Remmina profile that lists printers
+in `printer_overrides` shares only those, so its printer is left off and the
+summary says so. "All drives" (`*`, `DynamicDrives` in an `.rdp` file),
+Windows drive letters, the home folder (`%`, `~`), any folder that holds it,
+such as `/home` or `/`, and anything under `/proc` do not, nor does a folder
+with a link in it that leads to one of those; turn on `share_home` yourself if
+you want home shared. Nor does a relative path, or a folder a config could not
+hold, such as a path with a comma or a control character in it, or a second
+folder shared under the same name. The summary names each folder left out and
+why.
 Passwords are never imported; you enter them on first connect. A file with
 no username imports with none, and the TUI asks for one when you connect;
 `wicket connect` refuses it until one is set. Use
@@ -140,16 +146,16 @@ found but none was imported.
 file that Windows Remote Desktop and FreeRDP open, named after the profile
 with anything unsafe in a file name turned into `_`. It carries the host,
 user, domain, the admin session, size, full screen, all monitors, the
-clipboard, whether all printers are shared, and the shared folders, with `~`
-written out in full since FreeRDP does not expand it, and imports back into
-wicket as the same profile, named after the file, with the client the import
-picks. Passwords, the keyring and the profile's id are never written, and the
-files are readable only by you. Settings an `.rdp` file can't carry, such as
-`share_home`, a printer shared by name, a size in percent, the scale or a
-folder with `;`, `(` or `)` in its path, are named as left out, and so is a
-folder that connect would refuse to share, such as one that holds home.
-Windows Remote Desktop opens the file but cannot use the shared folders, which
-are paths on this machine.
+clipboard, whether all printers are shared, the sound, the microphone, and the
+shared folders, with `~` written out in full since FreeRDP does not expand it,
+and imports back into wicket as the same profile, named after the file, with
+the client the import picks. Passwords, the keyring and the profile's id are
+never written, and the files are readable only by you. Settings an `.rdp` file
+can't carry, such as `share_home`, a printer shared by name, a size in
+percent, the scale or a folder with `;`, `(` or `)` in its path, are named as
+left out, and so is a folder that connect would refuse to share, such as one
+that holds home. Windows Remote Desktop opens the file but cannot use the
+shared folders, which are paths on this machine.
 Files go in the current folder, or `--out DIR`. An existing file is kept
 unless you give `--force`; export exits 1 when a profile was not written.
 
@@ -183,6 +189,8 @@ user = "jdoe"
 clipboard = false   # on unless turned off, as in FreeRDP
 multimon = true     # full screen across every monitor
 printer = true      # all your printers; "Office" shares only that one
+sound = "local"     # play it here; "remote" plays it on the remote machine
+microphone = true   # the remote machine can record from your microphone
 share_home = true   # your home folder as a drive on the remote machine
 shares = [
   { path = "~/Documents" },
@@ -199,6 +207,17 @@ exists: the remote machine is shown one either way, and printing to it fails.
 FreeRDP needs CUPS support built in. When a session with a printer ends and
 the client was built without it, Wicket says so; the exit status stays
 FreeRDP's own.
+
+`sound = "local"` plays the session's sound on this computer (`/sound` in
+FreeRDP), and `sound = "remote"` on the remote machine (`/audio-mode:1`).
+Without it, or with `"off"`, no sound plays, as in FreeRDP.
+
+`microphone = true` lets the remote machine record from this computer's
+microphone (`/microphone`). Once connected, programs there decide when to
+listen, and nothing here asks first, so turn it on only for a machine you
+trust. No sound setting turns it on. If a session ends when a program there
+starts recording, FreeRDP may have failed to open the microphone: turn it off
+to check.
 
 `share_home` shares all of your home folder, read-write, dotfiles and
 `~/.ssh` included. It also shares wherever links in your home lead, `/`
@@ -262,10 +281,10 @@ theme = "auto"
 | `?` | Help |
 | `q`, Ctrl+C | Quit |
 
-Form: Ctrl+S saves, Esc cancels. ←/→ picks the scale, the printer (`named…`
-takes a printer's name) and the client (`custom…` takes any binary name).
-Leave the password field empty to keep the stored one; use `forget password`
-when editing to clear it.
+Form: Ctrl+S saves, Esc cancels. ←/→ picks the scale, the sound, the printer
+(`named…` takes a printer's name) and the client (`custom…` takes any binary
+name). Leave the password field empty to keep the stored one; use `forget
+password` when editing to clear it.
 
 ## Sessions
 

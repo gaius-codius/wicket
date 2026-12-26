@@ -53,6 +53,10 @@ type Profile struct {
 	ShareHome bool
 	// Printer is which local printers the remote machine can print to.
 	Printer Printer
+	// Sound is where the session's sound plays.
+	Sound Sound
+	// Microphone lets the remote machine record from the local microphone.
+	Microphone bool
 	// Admin asks a Windows server for its administrative session, once
 	// called the console session.
 	Admin bool

@@ -236,18 +236,19 @@ type Skip struct {
 }
 
 // DroppedShare is a shared folder left out of a profile an import accepts,
-// because a loaded config would refuse it, or a shared printer Wicket cannot
-// share as the file did. Profile is the name the profile is imported under.
+// because a loaded config would refuse it, or a setting the import left off.
+// Profile is the name the profile is imported under.
 type DroppedShare struct {
 	Profile string
-	// Path is the folder. It is empty for a printer.
+	// Path is the folder. It is empty for a setting.
 	Path string
-	// Printer is set when it is the printer setting that was left out.
-	Printer bool
+	// Setting names the setting left off, such as "printer". It is empty for
+	// a folder.
+	Setting string
 	Reason  string
 }
 
-// Import is a profile an import read, with the shares its parser refused
+// Import is a profile an import read, with the shares and settings its parser left out
 // before the plan saw it. The plan reports them beside the ones it drops
 // itself, under the name the profile is imported as, which only the plan
 // knows once a collision is renamed.
@@ -287,7 +288,7 @@ func (c *Config) AddProfiles(profiles []Import, rename bool) (added []Profile, s
 // A share that would not load (relative path, bad name) is dropped, and
 // reported in dropped when its profile is accepted, so the summary does not
 // claim every folder came across; a folder that is only missing on disk is
-// kept. A share the parser refused is reported the same way, first. A name
+// kept. What the parser left out is reported the same way, first. A name
 // collision is skipped unless rename is set, in which case "-2", "-3", … are
 // tried until free. AddProfiles and a dry run share it.
 func PlanProfiles(existing []Profile, profiles []Import, rename bool) (accepted []Profile, skipped []Skip, dropped []DroppedShare) {

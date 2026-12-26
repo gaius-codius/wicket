@@ -97,6 +97,20 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 	}
 	var refused []config.DroppedShare
 	p.Shares, refused = rdpDrives(vals["drivestoredirect"])
+	var said bool
+	if p.Sound, said = rdpSound(vals["audiomode"]); !said {
+		refused = append(refused, config.DroppedShare{Setting: "sound", Reason: noAudioModeReason})
+	}
+	// Only 1, the one value documented as on, though FreeRDP takes others: a
+	// microphone is not turned on by anything less than a clear yes.
+	switch v := strings.TrimSpace(vals["audiocapturemode"]); v {
+	case "1":
+		p.Microphone = true
+	case "", "0", "-1":
+		// FreeRDP takes -1 for a missing value.
+	default:
+		refused = append(refused, config.DroppedShare{Setting: "microphone", Reason: "audiocapturemode is not 0 or 1"})
+	}
 	return config.Import{Profile: p, Refused: refused}, Skip{}, nil
 }
 
@@ -109,6 +123,28 @@ func rdpFlag(v string) (on, ok bool) {
 		return false, false
 	}
 	return n != 0, true
+}
+
+// noAudioModeReason is why an import leaves the sound off when a file does
+// not say. Windows Remote Desktop would play it here.
+const noAudioModeReason = "the file does not say where it plays; choose in wicket"
+
+// rdpSound reads audiomode: 0 plays the sound here, 1 leaves it on the remote
+// machine, and any other number is off, as FreeRDP reads it. said is false
+// when the value is missing or not a number, or -1, which FreeRDP takes for
+// a missing one.
+func rdpSound(v string) (s config.Sound, said bool) {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n == -1 {
+		return config.SoundOff, false
+	}
+	switch n {
+	case 0:
+		return config.SoundLocal, true
+	case 1:
+		return config.SoundRemote, true
+	}
+	return config.SoundOff, true
 }
 
 // rdpDrives maps drivestoredirect onto shares, and the entries it refuses.
@@ -225,6 +261,11 @@ func parseRDP(data []byte) (map[string]string, error) {
 		// (gatewaypassword) and the 51:b: blob included, so no value of one
 		// can reach a profile.
 		if strings.Contains(key, "password") {
+			continue
+		}
+		// FreeRDP reads these only as integers, so "audiocapturemode:s:1"
+		// asks for no microphone.
+		if (key == "audiomode" || key == "audiocapturemode") && parts[1] != "i" {
 			continue
 		}
 		vals[key] = value

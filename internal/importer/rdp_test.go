@@ -204,7 +204,7 @@ func TestParseRDP_NoDrives(t *testing.T) {
 		"/dev/fd", "/dev/fd/0",
 	}
 	for _, v := range drives {
-		p, _, err := ParseRDP([]byte("full address:s:h\ndrivestoredirect:s:"+v+"\n"), "x")
+		p, _, err := ParseRDP([]byte("full address:s:h\naudiomode:i:2\ndrivestoredirect:s:"+v+"\n"), "x")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -389,7 +389,7 @@ func assertImports(t *testing.T, ps []config.Import) {
 // path(path) names two folders, and both are shared, as FreeRDP shares them.
 func TestParseRDP_TwoPathDrive(t *testing.T) {
 	t.Parallel()
-	p, _, err := ParseRDP([]byte("full address:s:h\ndrivestoredirect:s:/tmp/wicket-a(/tmp/wicket-b)\n"), "x")
+	p, _, err := ParseRDP([]byte("full address:s:h\naudiomode:i:2\ndrivestoredirect:s:/tmp/wicket-a(/tmp/wicket-b)\n"), "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +410,7 @@ func TestParseRDP_DriveSymlinkToHome(t *testing.T) {
 	if err := os.Symlink(home, link); err != nil {
 		t.Fatal(err)
 	}
-	p, _, err := ParseRDP([]byte("full address:s:h\ndrivestoredirect:s:"+link+";/srv/wicket-kept("+filepath.Dir(home)+")\n"), "x")
+	p, _, err := ParseRDP([]byte("full address:s:h\naudiomode:i:2\ndrivestoredirect:s:"+link+";/srv/wicket-kept("+filepath.Dir(home)+")\n"), "x")
 	if err != nil {
 		t.Fatal(err)
 	}

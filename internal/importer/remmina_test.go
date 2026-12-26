@@ -360,7 +360,7 @@ func TestParseRemmina_Printer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		note := len(p.Refused) == 1 && p.Refused[0].Printer
+		note := len(p.Refused) == 1 && p.Refused[0].Setting == "printer"
 		if p.Printer != (config.Printer{All: tc.all}) || note != tc.note {
 			t.Errorf("%q: printer %+v, refused %+v", tc.lines, p.Printer, p.Refused)
 		}

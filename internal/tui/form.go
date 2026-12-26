@@ -27,6 +27,8 @@ const (
 	fieldScale
 	fieldClipboard
 	fieldPrinter
+	fieldSound
+	fieldMicrophone
 	fieldShareHome
 	fieldShareAdd
 	fieldPassword
@@ -111,6 +113,16 @@ var fieldSpecs = [fieldCount]fieldSpec{
 		key:   "printer",
 		help:  "Let the remote machine see and use printers here. `←/→` to choose.",
 	},
+	fieldSound: {
+		label: "sound",
+		key:   "sound",
+		help:  "Play it here, on the remote machine, or not at all. `←/→` to choose.",
+	},
+	fieldMicrophone: {
+		label: "microphone",
+		key:   "microphone",
+		help:  "Lets the remote machine record from here at any time. `space` switches.",
+	},
 	fieldShareHome: {
 		label: "home folder",
 		key:   "share_home",
@@ -163,7 +175,7 @@ type formSection struct {
 var formSections = []formSection{
 	{"CONNECTION", []int{fieldName, fieldHost, fieldUser, fieldDomain}},
 	{"DISPLAY", []int{fieldSize, fieldFullscreen, fieldMultimon, fieldDynamic, fieldScale}},
-	{"SHARING", []int{fieldClipboard, fieldPrinter, fieldShareHome, fieldShareAdd}},
+	{"SHARING", []int{fieldClipboard, fieldPrinter, fieldSound, fieldMicrophone, fieldShareHome, fieldShareAdd}},
 	{"PASSWORD", []int{fieldPassword, fieldForget}},
 	{"ADVANCED", []int{fieldClient, fieldAdmin}},
 }
@@ -564,6 +576,8 @@ func (m Model) handleFormKey(msg tea.Msg, key string) (tea.Model, tea.Cmd) {
 			switch f.field {
 			case fieldScale:
 				f.p.Scale = prevChoice(scaleChoices, f.p.Scale)
+			case fieldSound:
+				f.p.Sound = prevChoice(soundChoices, f.p.Sound)
 			case fieldClient:
 				f.setClientChoice(f.clientAt - 1)
 			case fieldPrinter:
@@ -573,6 +587,8 @@ func (m Model) handleFormKey(msg tea.Msg, key string) (tea.Model, tea.Cmd) {
 			switch f.field {
 			case fieldScale:
 				f.p.Scale = nextChoice(scaleChoices, f.p.Scale)
+			case fieldSound:
+				f.p.Sound = nextChoice(soundChoices, f.p.Sound)
 			case fieldClient:
 				f.setClientChoice(f.clientAt + 1)
 			case fieldPrinter:
@@ -720,6 +736,10 @@ func (m *Model) toggleFormField(f *formState) {
 		f.p.Clipboard = !f.p.Clipboard
 	case fieldPrinter:
 		f.setPrinterChoice(nextChoice(printerChoices, f.printerAt))
+	case fieldSound:
+		f.p.Sound = nextChoice(soundChoices, f.p.Sound)
+	case fieldMicrophone:
+		f.p.Microphone = !f.p.Microphone
 	case fieldShareHome:
 		f.p.ShareHome = !f.p.ShareHome
 	case fieldShareAdd:

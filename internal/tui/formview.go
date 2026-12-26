@@ -279,6 +279,10 @@ func (m *Model) formValue(id, width int) string {
 		if f.printerAt != printerNamed {
 			return choiceValue(m.styles, printerChoices, f.printerAt, width)
 		}
+	case fieldSound:
+		return choiceValue(m.styles, soundChoices, f.p.Sound, width)
+	case fieldMicrophone:
+		return m.onOff(f.p.Microphone, width)
 	case fieldShareHome:
 		return m.onOff(f.p.ShareHome, width)
 	case fieldShareAdd:

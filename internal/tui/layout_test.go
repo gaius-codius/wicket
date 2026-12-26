@@ -443,7 +443,7 @@ func TestRender_SpacersGoBeforeContent(t *testing.T) {
 // column lost its tail with no sign of it.
 func TestForm_NarrowTextIsMarkedAsCut(t *testing.T) {
 	cfg := fixtureTOML("work", "a-rather-long-host.example.invalid", "u")
-	m := sized(t, cfg, 59, 30, "e")
+	m := sized(t, cfg, 59, 32, "e")
 	m = focusField(t, m, fieldScale)
 	out := stripANSI(m.render())
 	var pw, host string

@@ -13,7 +13,7 @@ import (
 // rdpRefused parses drivestoredirect v and returns what it kept and refused.
 func rdpRefused(t *testing.T, v string) ([]config.Share, []config.DroppedShare) {
 	t.Helper()
-	p, _, err := ParseRDP([]byte("full address:s:h\ndrivestoredirect:s:"+v+"\n"), "x")
+	p, _, err := ParseRDP([]byte("full address:s:h\naudiomode:i:2\ndrivestoredirect:s:"+v+"\n"), "x")
 	if err != nil {
 		t.Fatal(err)
 	}

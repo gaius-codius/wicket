@@ -361,7 +361,7 @@ func TestForm_ArrowKeysMoveFields(t *testing.T) {
 	if h.m.form.field != fieldMultimon {
 		t.Fatalf("after 6 downs: %d", h.m.form.field)
 	}
-	h.m = press(h.m, "down", "down", "down", "down", "down", "down", "down", "down", "down", "down")
+	h.m = press(h.m, "down", "down", "down", "down", "down", "down", "down", "down", "down", "down", "down", "down")
 	if h.m.form.field != fieldAdmin {
 		t.Fatalf("down past last field should stop at last: %d", h.m.form.field)
 	}
@@ -379,11 +379,11 @@ func TestForm_ArrowKeysMoveFields(t *testing.T) {
 // unsaved change, so ticking it made esc ask whether to discard nothing.
 func TestForm_ForgetRowIsEditOnly(t *testing.T) {
 	cfg := fixtureTOML("work", "h", "u")
-	add := stripANSI(sized(t, cfg, 80, 31, "n").render())
+	add := stripANSI(sized(t, cfg, 80, 33, "n").render())
 	if strings.Contains(add, "forget password") {
 		t.Fatalf("add form offers a password to forget:\n%s", add)
 	}
-	edit := stripANSI(sized(t, cfg, 80, 31, "e").render())
+	edit := stripANSI(sized(t, cfg, 80, 33, "e").render())
 	if !strings.Contains(edit, "forget password") {
 		t.Fatalf("edit form hides it:\n%s", edit)
 	}
@@ -541,10 +541,10 @@ func TestForm_ErrorAttachesToItsFieldByKey(t *testing.T) {
 
 // Tab walks the fields in the order the sections show them.
 func TestForm_TabFollowsTheSections(t *testing.T) {
-	m := sized(t, fixtureTOML("work", "h", "u"), 80, 37, "e")
+	m := sized(t, fixtureTOML("work", "h", "u"), 80, 39, "e")
 	want := []int{
 		fieldName, fieldHost, fieldUser, fieldDomain, fieldSize, fieldFullscreen,
-		fieldMultimon, fieldDynamic, fieldScale, fieldClipboard, fieldPrinter, fieldShareHome, fieldShareAdd,
+		fieldMultimon, fieldDynamic, fieldScale, fieldClipboard, fieldPrinter, fieldSound, fieldMicrophone, fieldShareHome, fieldShareAdd,
 		fieldPassword, fieldForget, fieldClient, fieldAdmin,
 	}
 	for i, id := range want {
@@ -563,7 +563,7 @@ func TestForm_TabFollowsTheSections(t *testing.T) {
 	for _, s := range []string{
 		"CONNECTION", "name:", "host:", "user:", "domain:", "DISPLAY", "size:",
 		"fullscreen:", "all monitors:", "dynamic resolution:", "scale:", "SHARING", "clipboard:",
-		"printer:", "home folder:", "add folder:", "PASSWORD", "  password:", "forget password:",
+		"printer:", "sound:", "microphone:", "home folder:", "add folder:", "PASSWORD", "  password:", "forget password:",
 		"ADVANCED", "client:", "admin session:",
 	} {
 		i := strings.Index(out, s)
@@ -787,6 +787,8 @@ scale = 140
 clipboard = false
 share_home = true
 printer = "Office"
+sound = "remote"
+microphone = true
 admin = true
 notes = "about the original"
 `

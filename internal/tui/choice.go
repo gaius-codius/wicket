@@ -39,6 +39,13 @@ var printerChoices = []choice[printerChoice]{
 	{printerNamed, "named…"},
 }
 
+// soundChoices are where a session's sound can play.
+var soundChoices = []choice[config.Sound]{
+	{config.SoundOff, "off"},
+	{config.SoundLocal, "play here"},
+	{config.SoundRemote, "play there"},
+}
+
 func choiceIndex[T comparable](choices []choice[T], cur T) int {
 	return slices.IndexFunc(choices, func(c choice[T]) bool { return c.value == cur })
 }

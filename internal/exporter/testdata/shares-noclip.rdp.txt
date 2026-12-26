@@ -8,4 +8,6 @@ desktopheight:i:900
 use multimon:i:1
 redirectclipboard:i:0
 redirectprinters:i:1
+audiomode:i:0
+audiocapturemode:i:1
 drivestoredirect:s:/srv/wicket-export-plain;/srv/wicket-export-docs(docs);$HOME/projects(proj)

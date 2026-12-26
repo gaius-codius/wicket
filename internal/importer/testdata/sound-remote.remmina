@@ -1,0 +1,7 @@
+[remmina]
+name=sound-remote
+protocol=RDP
+server=sound.example
+username=alice
+sound=remote
+microphone=0

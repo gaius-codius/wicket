@@ -96,7 +96,7 @@ func helpKeys(v view) []hint {
 			{"←/→, home/end", "move in text"},
 			{"ctrl+w / ctrl+u", "delete word / line"},
 			{"space, enter", "switch on/off"},
-			{"←/→, h/l", "change scale, printer or client"},
+			{"←/→, h/l", "change a choice"},
 			{"n", "folder share name"},
 			{"d", "remove folder share"},
 			{"ctrl+s", "save"},

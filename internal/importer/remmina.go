@@ -112,14 +112,49 @@ func ParseRemmina(data []byte, sourceName string) (config.Import, Skip, error) {
 		if strings.TrimSpace(vals["printer_overrides"]) == "" {
 			p.Printer.All = true
 		} else {
-			refused = append(refused, config.DroppedShare{Printer: true, Reason: printerOverridesReason})
+			refused = append(refused, config.DroppedShare{Setting: "printer", Reason: printerOverridesReason})
 		}
+	}
+	p.Sound = remminaSound(vals["sound"])
+	mic, isFlag := keyFileBool(vals["microphone"])
+	p.Microphone = mic
+	switch {
+	case !isFlag && strings.TrimSpace(vals["microphone"]) != "":
+		// FreeRDP's own arguments, which can name one microphone of several:
+		// plainly on could open another.
+		refused = append(refused, config.DroppedShare{Setting: "microphone", Reason: microphoneArgsReason})
+	case p.Sound == config.SoundLocal && !mic:
+		// Remmina 1.4.12 and later open the microphone too, though the file
+		// says nothing of it.
+		refused = append(refused, config.DroppedShare{Setting: "microphone", Reason: localSoundReason})
 	}
 	return config.Import{Profile: p, Refused: refused}, Skip{}, nil
 }
 
 // printerOverridesReason is why an import leaves the printer off.
 const printerOverridesReason = "the file shares only the printers in printer_overrides; choose one in wicket"
+
+// localSoundReason is why an import that plays the sound here says that the
+// microphone is off.
+const localSoundReason = "newer versions of Remmina turn it on with local sound; turn it on in wicket if you want it"
+
+// microphoneArgsReason is why an import leaves the microphone off when the
+// file sets more than on or off.
+const microphoneArgsReason = "the file sets options for it, such as which one; turn it on in wicket to use the default one"
+
+// remminaSound reads sound: off, remote, or local, which older versions
+// followed with a sampling rate, as in "local,22050,2". Anything else is off,
+// as it is in Remmina.
+func remminaSound(v string) config.Sound {
+	where, _, _ := strings.Cut(strings.TrimSpace(v), ",")
+	switch where {
+	case "local":
+		return config.SoundLocal
+	case "remote":
+		return config.SoundRemote
+	}
+	return config.SoundOff
+}
 
 // keyFileBool reads a Remmina flag, which it writes as 0 or 1; GKeyFile's
 // true and false are read too. ok is false when the key is missing or holds

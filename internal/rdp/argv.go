@@ -69,6 +69,19 @@ func BuildCheckedPlan(p config.Profile, checked config.CheckedShares) (Plan, err
 		// Never "/printer:" with no name, which FreeRDP reads as all of them.
 		args = append(args, "/printer:"+p.Printer.Name)
 	}
+	switch p.Sound {
+	case config.SoundOff:
+		// No option: FreeRDP then tells the server to play nothing.
+	case config.SoundLocal:
+		args = append(args, "/sound")
+	case config.SoundRemote:
+		// By number: FreeRDP takes words for it only in later releases.
+		// Never with /sound, which wins and plays it here.
+		args = append(args, "/audio-mode:1")
+	}
+	if p.Microphone {
+		args = append(args, "/microphone")
+	}
 	if p.ShareHome {
 		// FreeRDP finds the home folder itself, as it launches, so no path
 		// is put on the command line. Nothing is checked, not even where

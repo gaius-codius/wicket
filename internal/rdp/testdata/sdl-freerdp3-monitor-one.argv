@@ -1,0 +1,7 @@
+sdl-freerdp3
+/v:h
+/u:u
+/f
+/multimon
+/monitors:3
++dynamic-resolution

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -270,7 +271,7 @@ func (m *Model) formValue(id, width int) string {
 	case fieldFullscreen:
 		return m.onOff(f.p.Fullscreen, width)
 	case fieldMultimon:
-		return m.onOff(f.p.Multimon, width)
+		return m.monitorsValue(width)
 	case fieldDynamic:
 		return m.onOff(f.p.DynamicResolution, width)
 	case fieldClipboard:
@@ -315,6 +316,41 @@ func (m *Model) formValue(id, width int) string {
 		return m.styles.muted.Render(truncate(val, width))
 	}
 	return inputView(f.inputs[id], width)
+}
+
+// monitorsValue draws the monitors row: its choices, or on "chosen…" the text
+// input, with a warning beside it when the numbers were for another client.
+func (m *Model) monitorsValue(width int) string {
+	f := &m.form
+	if f.monitorsAt != monitorsChosen {
+		return choiceValue(m.styles, monitorChoices, f.monitorsAt, width)
+	}
+	if !f.monitorsStale() {
+		return inputView(f.inputs[fieldMultimon], width)
+	}
+	// The sign alone when there is no room for the words beside a short list.
+	mark := "▲ "
+	if words := mark + staleMonitors + "  "; lipgloss.Width(words)+minMonitorsWidth <= width {
+		mark = words
+	}
+	return m.styles.warning.Render(truncate(mark, width)) +
+		inputView(f.inputs[fieldMultimon], max(width-lipgloss.Width(mark), 1))
+}
+
+// staleMonitors marks monitor numbers given for another client, and
+// minMonitorsWidth is the room it leaves for the numbers.
+const (
+	staleMonitors    = "check for this client"
+	minMonitorsWidth = 10
+)
+
+// monitorsHelp is the help for the monitors row on "chosen…".
+func (f formState) monitorsHelp() string {
+	list := "`" + cmp.Or(f.p.Client, "the client") + " /list:monitor`"
+	if f.monitorsStale() {
+		return "These were for " + cmp.Or(f.monitorsFor, "another client") + ". See " + list + "."
+	}
+	return "Main first, from " + list + ". `←` from the start goes back."
 }
 
 // customChoice is the client row's last choice, which makes it a text input.
@@ -429,6 +465,8 @@ func (f *formState) clientHelp() string {
 	switch {
 	case f.detected == 0:
 		return "No FreeRDP 3 client found on PATH. Type a binary name."
+	case f.clientCustom() && f.monitorsStale():
+		return "Clients number monitors differently: check the monitors row. `←` goes back."
 	case f.clientCustom():
 		return "Any FreeRDP-compatible binary on PATH. `←` from the start goes back."
 	case f.clients[f.clientAt] == f.clientMissing:
@@ -437,6 +475,10 @@ func (f *formState) clientHelp() string {
 		// A known name on PATH that discovery passed over: an unsuffixed
 		// client that did not report FreeRDP 3.
 		return "Not FreeRDP 3 by its --version; kept until you choose another." + choose
+	}
+	// After what is wrong with the client itself.
+	if f.monitorsStale() {
+		return "Clients number monitors differently: check the monitors row."
 	}
 	if about, ok := rdp.AboutClient(f.clients[f.clientAt]); ok {
 		return about + "." + choose
@@ -452,6 +494,9 @@ func (m *Model) formHelpLine(id, width int) string {
 	}
 	if id == fieldClient {
 		text = m.form.clientHelp()
+	}
+	if id == fieldMultimon && m.form.monitorsAt == monitorsChosen {
+		text = m.form.monitorsHelp()
 	}
 	if id == fieldPrinter && m.form.printerAt == printerNamed {
 		text = "As `lpstat -e` lists it. `←` from the start goes back."

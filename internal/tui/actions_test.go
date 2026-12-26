@@ -536,7 +536,7 @@ func TestSaveProfile_WarnsWhenAShareCommentIsLost(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := strings.Contains(strings.Join(warns, "\n"), "comments in the shares list")
+			got := strings.Contains(strings.Join(warns, "\n"), "comments inside a list")
 			if got != tc.warn {
 				t.Fatalf("warnings %q, want the comments warning: %v", warns, tc.warn)
 			}

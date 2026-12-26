@@ -21,7 +21,7 @@ type Config struct {
 	// it out in full, losing its comments and formatting.
 	rewrote bool
 	// lostComments is set when the last save edited the file in place but
-	// lost a comment inside a shares array.
+	// lost a comment inside a list.
 	lostComments bool
 }
 
@@ -29,10 +29,10 @@ type Config struct {
 // editing it in place, so comments and formatting in it were lost.
 func (c *Config) Rewrote() bool { return c.rewrote }
 
-// LostShareComments reports whether the last save edited the file in place
-// but could not keep a comment inside a profile's shares, other than one
-// beside a share it removed.
-func (c *Config) LostShareComments() bool { return c.lostComments }
+// LostComments reports whether the last save edited the file in place but
+// could not keep a comment inside a list it changed, a profile's shares or
+// monitors, other than one beside a share it removed.
+func (c *Config) LostComments() bool { return c.lostComments }
 
 // Path is the canonical config path.
 func (c *Config) Path() string { return c.path }

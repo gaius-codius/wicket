@@ -43,10 +43,12 @@ type Profile struct {
 	Fullscreen        bool
 	DynamicResolution bool
 	Scale             int
-	// Multimon spans the session across every monitor. Wicket does that only
-	// full screen, so it implies Fullscreen: a window across several
-	// monitors is not something the form offers.
-	Multimon  bool
+	// Multimon spans the session across every monitor, or those in Monitors.
+	// Wicket does that only full screen, so it implies Fullscreen: a window
+	// across several monitors is not something the form offers.
+	Multimon bool
+	// Monitors are the monitors Multimon uses; empty means every one.
+	Monitors  Monitors
 	Clipboard bool
 	// ShareHome offers the whole local home folder, read-write, to the
 	// remote machine as a drive.
@@ -79,9 +81,17 @@ func DefaultProfile() Profile {
 	}
 }
 
-// Clone is p with its own share list. A plain assignment still shares
-// Shares, so an edit of one copy would change the other.
+// SpansMonitors reports whether the session takes more than the one monitor
+// a client picks: every one, or a chosen list, which a caller in Go can set
+// without Multimon. A loaded config turns Multimon on beside a list.
+func (p Profile) SpansMonitors() bool {
+	return p.Multimon || len(p.Monitors) > 0
+}
+
+// Clone is p with its own lists. A plain assignment still shares Shares and
+// Monitors, so an edit of one copy would change the other.
 func (p Profile) Clone() Profile {
+	p.Monitors = slices.Clone(p.Monitors)
 	p.Shares = slices.Clone(p.Shares)
 	return p
 }

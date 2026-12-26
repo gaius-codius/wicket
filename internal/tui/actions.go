@@ -349,13 +349,13 @@ func (a *App) removeProfile(name string) (p config.Profile, warnings []string, e
 // that could not edit config.toml in place and wrote it out in full, which
 // drops its comments and formatting. It happens only for a layout the patch
 // does not follow, and usually once: the rewritten file is one it does. The
-// other is a comment inside a shares list the save changed.
+// other is a comment inside a list the save changed.
 func (a *App) lostCommentsWarning() []string {
 	if a.Cfg.Rewrote() {
 		return []string{"config.toml was rewritten in full; its comments and formatting were not kept"}
 	}
-	if a.Cfg.LostShareComments() {
-		return []string{"some comments in the shares list in config.toml were lost, or may be beside another folder"}
+	if a.Cfg.LostComments() {
+		return []string{"some comments inside a list in config.toml were lost, or may be beside another entry"}
 	}
 	return nil
 }

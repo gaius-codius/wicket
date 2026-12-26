@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -107,6 +108,32 @@ func TestParseRDP_Multimon(t *testing.T) {
 		}
 		if p.Multimon != tc.multimon || p.Fullscreen != tc.fullscreen {
 			t.Errorf("%q: multimon %v fullscreen %v, want %v %v", tc.lines, p.Multimon, p.Fullscreen, tc.multimon, tc.fullscreen)
+		}
+	}
+}
+
+// A file's chosen monitors are another computer's numbers: the profile uses
+// all of them and the import says what it left out. With use multimon off they
+// chose nothing, so there is nothing to say.
+func TestParseRDP_SelectedMonitors(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		lines         string
+		multimon, say bool
+	}{
+		{"use multimon:i:1\nselectedmonitors:s:0,2\n", true, true},
+		{"use multimon:i:1\nselectedmonitors:s:\n", true, false},
+		{"use multimon:i:1\n", true, false},
+		{"use multimon:i:0\nselectedmonitors:s:0,2\n", false, false},
+		{"selectedmonitors:s:0,2\n", false, true},
+	} {
+		p, _, err := ParseRDP([]byte("full address:s:h\nusername:s:u\n"+tc.lines), "x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		said := slices.ContainsFunc(p.Refused, func(d config.DroppedShare) bool { return d.Setting == "chosen monitors" })
+		if p.Multimon != tc.multimon || len(p.Monitors) != 0 || said != tc.say {
+			t.Errorf("%q: multimon %v monitors %v, refused %v", tc.lines, p.Multimon, p.Monitors, p.Refused)
 		}
 	}
 }

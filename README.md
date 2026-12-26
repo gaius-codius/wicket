@@ -116,7 +116,9 @@ Press `?` in the TUI for keys and field help.
 `wicket import` brings Remmina (`*.remmina`, RDP only) or Microsoft `.rdp`
 files into wicket profiles; `wicket export rdp` writes them back out (see
 below). There is no sync.
-A turned-off clipboard, all monitors (`use multimon`), the admin session
+A turned-off clipboard, all monitors (`use multimon`; a file that selects some
+of them imports with all, since its numbers are another computer's, and the
+summary says so), the admin session
 (`administrative session` or the older `connect to console`, and `console` in
 Remmina), shared printers (`redirectprinters`, and `shareprinter` in Remmina),
 sound (`audiomode`, and `sound` in Remmina), the microphone
@@ -151,7 +153,7 @@ shared folders, with `~` written out in full since FreeRDP does not expand it,
 and imports back into wicket as the same profile, named after the file, with
 the client the import picks. Passwords, the keyring and the profile's id are
 never written, and the files are readable only by you. Settings an `.rdp` file
-can't carry, such as `share_home`, a printer shared by name, a size in
+can't carry, such as `share_home`, chosen monitors (the file uses all), a printer shared by name, a size in
 percent, the scale or a folder with `;`, `(` or `)` in its path, are named as
 left out, and so is a folder that connect would refuse to share, such as one
 that holds home. Windows Remote Desktop opens the file but cannot use the
@@ -172,7 +174,7 @@ fine: a save from the TUI changes only the values, keys and profiles it has
 to, and leaves the rest of the file, comments and formatting included, as it
 was. Deleting a profile also removes the comment lines directly above it, and
 removing a shared folder removes the comment on its line. When a save loses any
-other comment inside a `shares` list, or may have put one beside another
+other comment inside a `shares` or `monitors` list, or may have put one beside another
 folder, the TUI says so. A
 file laid out in a way Wicket cannot edit in place, such as profiles written
 as an inline array, is rewritten in full instead, and the TUI says so.
@@ -191,6 +193,7 @@ host = "192.168.1.20"
 user = "jdoe"
 clipboard = false   # on unless turned off, as in FreeRDP
 multimon = true     # full screen across every monitor
+monitors = [0, 1]   # only these, by your client's numbers; the first is the main one
 printer = true      # all your printers; "Office" shares only that one
 sound = "local"     # play it here; "remote" plays it on the remote machine
 microphone = true   # the remote machine can record from your microphone
@@ -200,6 +203,17 @@ shares = [
   { path = "/data/projects", name = "projects" },
 ]
 ```
+
+`monitors` picks the monitors a session uses (`/monitors` in FreeRDP), full
+screen, by the numbers your profile's client gives them. List them with that
+client, such as `sdl-freerdp3 /list:monitor`. The first is the remote
+machine's main one. With `multimon` on and no `monitors`, all of them are
+used. The numbers belong to one client: the same two screens can be 0 and 1 in
+`xfreerdp3` and 3 and 4 in `sdl-freerdp3`. They can also change when you
+unplug or rearrange screens. Wicket cannot check them when you save. With a
+number that is not there, FreeRDP usually stops before it connects, and the
+TUI says to check the numbers; `xfreerdp3` may instead leave that monitor out
+without saying so.
 
 `printer = true` shares every printer this machine has: the remote machine
 sees their names, and programs there can print to them without asking.

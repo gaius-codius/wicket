@@ -239,6 +239,21 @@ func TestRDP_MultimonIsFullScreen(t *testing.T) {
 	}
 }
 
+// Chosen monitors are this computer's numbers, so the file uses all of them
+// and the export says so.
+func TestRDP_ChosenMonitorsAreLeftOut(t *testing.T) {
+	t.Parallel()
+	p := minimalProfile()
+	p.Monitors = config.Monitors{4, 3}
+	text, omitted := RDP(p)
+	if !strings.Contains(text, "use multimon:i:1\n") || strings.Contains(text, "selectedmonitors") {
+		t.Fatalf("text:\n%s", text)
+	}
+	if len(omitted) != 1 || omitted[0].Setting != "monitors 4,3" {
+		t.Fatalf("omitted %v", omitted)
+	}
+}
+
 func TestEncode_UTF16LEWithCRLF(t *testing.T) {
 	t.Parallel()
 	text := "full address:s:h\nusername:s:Zoë\n"

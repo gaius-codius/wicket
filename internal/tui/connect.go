@@ -291,7 +291,15 @@ const (
 // key hint rather than like the muted lines it used to sit between, where it
 // read as more of the same report and was missed. The second is why, which
 // is the first of the two to go when the overlay is short.
+//
+// With monitors chosen by number the likelier cause is a number that is not
+// there now, which both clients end the same way, and another client would
+// number them differently.
 func (a *App) fullscreenHint(p config.Profile, o rdp.Outcome) (action, why string) {
+	if len(p.Monitors) > 0 && o.PreConnectFailed() {
+		return "Check the monitor numbers with " + o.Client + " /list:monitor, or use all monitors.",
+			"A chosen monitor may not be there: the numbers can change with your screens."
+	}
 	if !p.Fullscreen || !rdp.IsSDLClient(o.Client) || !o.PreConnectFailed() {
 		return "", ""
 	}

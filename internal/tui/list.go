@@ -528,6 +528,10 @@ func displayLine(p config.Profile) string {
 		parts = append(parts, p.Size)
 	}
 	switch {
+	case len(p.Monitors) == 1:
+		parts = append(parts, "fullscreen", "monitor "+p.Monitors.String())
+	case len(p.Monitors) > 1:
+		parts = append(parts, "fullscreen", "monitors "+p.Monitors.String())
 	case p.Multimon:
 		parts = append(parts, "fullscreen", "all monitors")
 	case p.Fullscreen:

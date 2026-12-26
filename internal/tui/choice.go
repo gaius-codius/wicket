@@ -23,6 +23,22 @@ var scaleChoices = []choice[int]{
 	{180, "180%"},
 }
 
+// monitorChoice is what the monitors row stands on.
+type monitorChoice int
+
+const (
+	monitorsOne monitorChoice = iota
+	monitorsAll
+	// monitorsChosen makes the row a text input for monitor numbers.
+	monitorsChosen
+)
+
+var monitorChoices = []choice[monitorChoice]{
+	{monitorsOne, "one"},
+	{monitorsAll, "all"},
+	{monitorsChosen, "chosen…"},
+}
+
 // printerChoice is what the printer row stands on.
 type printerChoice int
 

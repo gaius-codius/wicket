@@ -57,6 +57,7 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 	if err != nil {
 		return config.Import{}, Skip{}, err
 	}
+	var refused []config.DroppedShare
 	p := config.DefaultProfile()
 	p.Name = name
 	p.Host = withPort(strings.TrimSpace(vals["full address"]), vals["server port"])
@@ -78,6 +79,15 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 		p.Multimon = true
 		p.Fullscreen = true
 	}
+	if strings.TrimSpace(vals["selectedmonitors"]) != "" {
+		// A file that turns use multimon off chose nothing with them. One
+		// that does not mention it may have meant to.
+		if _, said := rdpFlag(vals["use multimon"]); p.Multimon {
+			refused = append(refused, config.DroppedShare{Setting: "chosen monitors", Reason: selectedMonitorsReason + ", so all monitors are used; choose in wicket"})
+		} else if !said {
+			refused = append(refused, config.DroppedShare{Setting: "chosen monitors", Reason: selectedMonitorsReason + "; choose in wicket"})
+		}
+	}
 	w := strings.TrimSpace(vals["desktopwidth"])
 	h := strings.TrimSpace(vals["desktopheight"])
 	if w != "" && h != "" {
@@ -95,8 +105,9 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 	if on, ok := rdpFlag(vals["redirectprinters"]); ok {
 		p.Printer.All = on
 	}
-	var refused []config.DroppedShare
-	p.Shares, refused = rdpDrives(vals["drivestoredirect"])
+	var folders []config.DroppedShare
+	p.Shares, folders = rdpDrives(vals["drivestoredirect"])
+	refused = append(refused, folders...)
 	var said bool
 	if p.Sound, said = rdpSound(vals["audiomode"]); !said {
 		refused = append(refused, config.DroppedShare{Setting: "sound", Reason: noAudioModeReason})
@@ -124,6 +135,10 @@ func rdpFlag(v string) (on, ok bool) {
 	}
 	return n != 0, true
 }
+
+// selectedMonitorsReason is why an import does not take the monitors a file
+// selects.
+const selectedMonitorsReason = "the file's numbers are another computer's"
 
 // noAudioModeReason is why an import leaves the sound off when a file does
 // not say. Windows Remote Desktop would play it here.

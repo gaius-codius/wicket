@@ -23,6 +23,7 @@ jobs:
       build: ./cmd/wicket/
       fuzz: |
         ./internal/config FuzzSave
+        ./internal/config FuzzPatchShares
         ./internal/importer FuzzParseRDP
         ./internal/importer FuzzParseRemmina
 

@@ -306,22 +306,30 @@ func checkSharesEdit(t *testing.T, src string, item []string, pool, list []Share
 		}
 	}
 	keepsComments(t, src, got, stay)
-
-	// A share with only its name or folder left keeps its comment too.
+	if d.lostComments {
+		return
+	}
+	// A share with only its folder or name left keeps its comment too.
 	for i, left := range []string{`"new"`, `"/9"`} {
-		if has(i) || !has(i+3) || d.lostComments {
-			continue
-		}
-		comment := fmt.Sprintf("# c%d", i)
-		for line := range strings.SplitSeq(got, "\n") {
-			if strings.HasSuffix(strings.TrimSpace(line), comment) && !strings.Contains(line, left) {
-				t.Fatalf("%v: %q is beside another share:\n%s", list, comment, got)
-			}
-		}
-		if strings.Contains(src, comment+"\n") && !strings.Contains(got, comment) {
-			t.Fatalf("%v: lost %q unsaid:\n%s", list, comment, got)
+		if !has(i) && has(i+3) {
+			keepsCommentOf(t, src, got, fmt.Sprintf("# c%d", i), left)
 		}
 	}
+}
+
+// keepsCommentOf checks that comment, if src has it, is in got and on the
+// line of the share that has left in it.
+func keepsCommentOf(t *testing.T, src, got, comment, left string) {
+	t.Helper()
+	if !strings.Contains(strings.ReplaceAll(src, "\r", ""), comment+"\n") {
+		return
+	}
+	for line := range strings.SplitSeq(got, "\n") {
+		if strings.HasSuffix(strings.TrimSpace(line), comment) && strings.Contains(line, left) {
+			return
+		}
+	}
+	t.Fatalf("lost or misplaced %q:\n%s", comment, got)
 }
 
 // shareLists is every ordered list of one to most different shares of pool.

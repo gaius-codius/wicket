@@ -172,8 +172,8 @@ fine: a save from the TUI changes only the values, keys and profiles it has
 to, and leaves the rest of the file, comments and formatting included, as it
 was. Deleting a profile also removes the comment lines directly above it, and
 removing a shared folder removes the comment on its line. When a save loses any
-other comment inside a `shares` list, or cannot tell which folder one belongs
-to, the TUI says so. A
+other comment inside a `shares` list, or may have put one beside another
+folder, the TUI says so. A
 file laid out in a way Wicket cannot edit in place, such as profiles written
 as an inline array, is rewritten in full instead, and the TUI says so.
 

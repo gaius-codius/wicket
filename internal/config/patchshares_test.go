@@ -149,7 +149,7 @@ func TestSave_CommentsInShares(t *testing.T) {
 		{
 			"the lines of a removed share kept two apart",
 			"shares = [\n  { path = \"/a\" }, {\n    path = \"/x\"\n  }, " + b + ", # b\n]\n",
-			"shares = [\n  { path = \"/a\" }, \n" + b + ", # b\n]\n", drop(1), false,
+			"shares = [\n  { path = \"/a\" },\n  " + b + ", # b\n]\n", drop(1), false,
 		},
 		{
 			"the last line of a removed share",
@@ -167,6 +167,42 @@ func TestSave_CommentsInShares(t *testing.T) {
 			"shares = [\n  { path = \"/a\" }, # a\n  " + b + ", # b\n]\n",
 			"shares = [\n  { path = \"/srv/new\" }, # a\n]\n",
 			func([]Share) []Share { return []Share{added} }, true,
+		},
+		{
+			"a named share re-pointed, its folder now an unnamed one's",
+			"shares = [\n  { path = \"/a\" }, # a\n  { name = \"y\", path = \"/b\" }, # y\n  " + c + ", # c\n]\n",
+			"shares = [\n  { path = \"/b\" }, # a\n  { name = \"y\", path = \"/n\" }, # y\n  " + c + ", # c\n]\n",
+			func(s []Share) []Share { return repoint(0, "/b")(repoint(1, "/n")(s)) }, false,
+		},
+		{
+			"the same with no names cannot be told",
+			"shares = [\n  { path = \"/a\" }, # a\n  " + b + ", # b\n  " + c + ", # c\n]\n",
+			"shares = [\n  " + b + ", # b\n  { path = \"/srv/new\" },\n  " + c + ", # c\n]\n",
+			func(s []Share) []Share { return repoint(0, "/b")(repoint(1, "/srv/new")(s)) }, true,
+		},
+		{
+			"nor can the other way round",
+			"shares = [\n  { path = \"/a\" }, # a\n  " + b + ", # b\n]\n",
+			"shares = [\n  { path = \"/srv/new\" },\n  { path = \"/a\" }, # a\n]\n",
+			func(s []Share) []Share { return repoint(0, "/srv/new")(repoint(1, "/a")(s)) }, true,
+		},
+		{
+			"one share with the name of one and the folder of another",
+			"shares = [\n  { name = \"x\", path = \"/a\" }, # x\n  { name = \"y\", path = \"/b\" }, # y\n]\n",
+			"shares = [\n  { name = \"x\", path = \"/b\" }, # x\n]\n",
+			func([]Share) []Share { return []Share{{Name: "x", Path: "/b"}} }, true,
+		},
+		{
+			"removed and re-pointed on either side of another",
+			"shares = [\n  { path = \"/a\" }, # a\n  " + b + ", # b\n  " + c + ", # c\n]\n",
+			"shares = [\n  " + b + ", # b\n  { name = \"c\", path = \"/srv/new\" }, # c\n]\n",
+			func(s []Share) []Share { return repoint(1, "/srv/new")(s[1:]) }, false,
+		},
+		{
+			"the same with no names",
+			"shares = [\n  { path = \"/a\" }, # a\n  " + b + ", # b\n  { path = \"/d\" }, # d\n]\n",
+			"shares = [\n  " + b + ", # b\n  { path = \"/srv/new\" }, # d\n]\n",
+			func(s []Share) []Share { return repoint(1, "/srv/new")(s[1:]) }, false,
 		},
 		{
 			"no telling, but no comments",
@@ -255,7 +291,12 @@ func checkSharesEdit(t *testing.T, src string, item []string, pool, list []Share
 			gone++
 		}
 	}
-	if d.lostComments && (gone < 2 || !has(5) && (!has(3) || !has(0))) {
+	noTelling := gone >= 2 && (has(5) || has(3) && has(0))
+	// Or when one like none of the old is not at the end, where new ones go.
+	for i, s := range list[:len(list)-1] {
+		noTelling = noTelling || gone >= 1 && !slices.Contains(pool[:3], s) && len(list[i:]) > 1
+	}
+	if d.lostComments && !noTelling {
 		t.Fatalf("%v: says comments were lost:\n%s", list, got)
 	}
 	var stay []string
@@ -265,6 +306,22 @@ func checkSharesEdit(t *testing.T, src string, item []string, pool, list []Share
 		}
 	}
 	keepsComments(t, src, got, stay)
+
+	// A share with only its name or folder left keeps its comment too.
+	for i, left := range []string{`"new"`, `"/9"`} {
+		if has(i) || !has(i+3) || d.lostComments {
+			continue
+		}
+		comment := fmt.Sprintf("# c%d", i)
+		for line := range strings.SplitSeq(got, "\n") {
+			if strings.HasSuffix(strings.TrimSpace(line), comment) && !strings.Contains(line, left) {
+				t.Fatalf("%v: %q is beside another share:\n%s", list, comment, got)
+			}
+		}
+		if strings.Contains(src, comment+"\n") && !strings.Contains(got, comment) {
+			t.Fatalf("%v: lost %q unsaid:\n%s", list, comment, got)
+		}
+	}
 }
 
 // shareLists is every ordered list of one to most different shares of pool.

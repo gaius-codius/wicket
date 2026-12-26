@@ -218,11 +218,12 @@ func writtenAs(text []byte, v any) bool {
 // order in both lists.
 //
 // The form does not say what was done to a share, so this goes by what it
-// left: the same share, then one with the same folder or name, and then one in
+// left. A folder that is still shared keeps its comment, also when the form
+// got there by pointing another share at it. In order: the same share, then one with the same name or folder, and then one in
 // the same place. The last cannot tell a share pointed at another folder from
 // one removed and another added there. It takes it as the former, which keeps
-// the comment. When it had to choose which share that was, since another one
-// went as well, guessed lists them all.
+// the comment. guessed lists the shares whose comments may be beside the wrong
+// one for that: see doubtful.
 func shareSources(was, want []map[string]any) (from []int, inPlace []bool, guessed []int) {
 	from = alignShares(was, want)
 	inPlace, used := make([]bool, len(want)), make([]bool, len(was))
@@ -232,6 +233,12 @@ func shareSources(was, want []map[string]any) (from []int, inPlace []bool, guess
 		}
 	}
 	findMoved(was, want, from, used)
+	sure := make([]bool, len(was))
+	for j, i := range from {
+		if inPlace[j] {
+			sure[i] = true
+		}
+	}
 	prev := -1
 	for j := range want {
 		if from[j] < 0 {
@@ -244,17 +251,41 @@ func shareSources(was, want []map[string]any) (from []int, inPlace []bool, guess
 			prev = from[j]
 		}
 	}
-	if !slices.Contains(used, false) {
-		return from, inPlace, nil
+	return from, inPlace, doubtful(was, want, from, inPlace, used, sure, guessed)
+}
+
+// doubtful is the shares of was that may be what a changed share came from,
+// when more than one may. Each case has a share that seems to have gone:
+//   - it is next to one of guessed, those paired by their place, with none of
+//     the sure ones between them;
+//   - it has the name or folder of a changed share paired with another;
+//   - a share seems new but is not at the end, where the form adds them. So it
+//     was there before, and any that has gone may be the one.
+func doubtful(was, want []map[string]any, from []int, inPlace, used, sure []bool, guessed []int) []int {
+	var out []int
+	inserted := false
+	for j, i := range from {
+		inserted = inserted || i < 0 && slices.Contains(inPlace[j:], true)
 	}
-	if len(guessed) > 0 {
-		for i := range was {
-			if !used[i] {
-				guessed = append(guessed, i)
+	for k := range was {
+		if used[k] {
+			continue
+		}
+		if inserted {
+			out = append(out, k)
+		}
+		for _, i := range guessed {
+			if !slices.Contains(sure[min(i, k):max(i, k)], true) {
+				out = append(out, i, k)
+			}
+		}
+		for j, i := range from {
+			if i >= 0 && alikeShares(was[k], want[j]) > 0 && !sameValue(was[i], want[j]) {
+				out = append(out, i, k)
 			}
 		}
 	}
-	return from, inPlace, guessed
+	return out
 }
 
 // nextInPlace is where the first share in place after want[j] is, or end.
@@ -279,10 +310,10 @@ func freeBetween(used []bool, prev, next int) int {
 }
 
 // alignShares pairs shares that are in the same order in both lists: as many
-// unchanged ones as it can, then as many with the same folder or name. It
+// unchanged ones as it can, then as many with the same name or folder. It
 // returns the one of was each of want is paired with, or -1.
 func alignShares(was, want []map[string]any) []int {
-	const alike, unchanged = 1, 1 << 20
+	const unchanged = 1 << 24
 	score := make([][]int, len(was))
 	inWant, inWas := make([]bool, len(was)), make([]bool, len(want))
 	for i := range was {
@@ -301,8 +332,8 @@ func alignShares(was, want []map[string]any) []int {
 	for i := range slices.Backward(was) {
 		for j := range slices.Backward(want) {
 			// One that is in both lists unchanged is not what another became.
-			if !inWant[i] && !inWas[j] && alikeShares(was[i], want[j]) {
-				score[i][j] = alike
+			if !inWant[i] && !inWas[j] {
+				score[i][j] = alikeShares(was[i], want[j])
 			}
 			best[i][j] = max(best[i+1][j], best[i][j+1])
 			if n := score[i][j]; n > 0 {
@@ -335,7 +366,8 @@ func alignShares(was, want []map[string]any) []int {
 func findMoved(was, want []map[string]any, from []int, used []bool) {
 	for _, match := range []func(a, b map[string]any) bool{
 		func(a, b map[string]any) bool { return sameValue(a, b) },
-		alikeShares,
+		func(a, b map[string]any) bool { return sameText(a["name"], b["name"]) },
+		func(a, b map[string]any) bool { return sameText(a["path"], b["path"]) },
 	} {
 		for j := range want {
 			for i := range was {
@@ -347,9 +379,17 @@ func findMoved(was, want []map[string]any, from []int, used []bool) {
 	}
 }
 
-// alikeShares reports whether two shares have the same folder or name.
-func alikeShares(a, b map[string]any) bool {
-	return sameText(a["path"], b["path"]) || sameText(a["name"], b["name"])
+// alikeShares is how alike two shares are: more than 0 when they have the same
+// name or folder. A name says a little more, since no two shares have the same
+// one, but two pairs say more than one.
+func alikeShares(a, b map[string]any) int {
+	switch {
+	case sameText(a["name"], b["name"]):
+		return 1<<10 + 1
+	case sameText(a["path"], b["path"]):
+		return 1 << 10
+	}
+	return 0
 }
 
 // sameText reports whether a and b are the same string, going by what the
@@ -439,7 +479,9 @@ func (p *arrayPatch) unjoin(i int) {
 		after = after || p.stays[k] && k > i && o.start < to
 	}
 	if before && after {
-		p.insert[it.start] += p.nl
+		line := p.src[from:it.start]
+		p.remove(from+len(bytes.TrimRight(line, " \t")), it.start)
+		p.insert[it.start] += p.nl + string(line[:len(line)-len(bytes.TrimLeft(line, " \t"))])
 	}
 }
 

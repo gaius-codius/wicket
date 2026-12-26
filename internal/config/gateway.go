@@ -26,8 +26,9 @@ func ValidateGateway(gateway string) error {
 		return err
 	}
 	if port != "" {
-		// Digits only: Atoi would take a sign, which FreeRDP may not.
-		if err := validatePort(port); err != nil || strings.Trim(port, "0123456789") != "" {
+		// Plain digits only: Atoi would take a sign, and FreeRDP reads a
+		// leading 0 as octal, so 0443 would be port 291.
+		if err := validatePort(port); err != nil || strings.Trim(port, "0123456789") != "" || port[0] == '0' {
 			return gatewayError("port must be a number from 1 to 65535")
 		}
 	}

@@ -139,7 +139,8 @@ hold, such as a path with a comma or a control character in it, or a second
 folder shared under the same name. The summary names each folder left out and
 why. A gateway that a file turns off is left out, and so is one that signs in
 through a browser. A file that asks for a separate gateway account imports
-with the session's account instead. The summary says so in each case.
+with the session's account instead, as does one that asks for a smart card or
+a token. The summary says so in each case.
 Passwords are never imported; you enter them on first connect. A file with
 no username imports with none, and the TUI asks for one when you connect;
 `wicket connect` refuses it until one is set. Use
@@ -264,14 +265,15 @@ TUI keeps drawing while it does; `esc` stops waiting on a slow or network
 share. A link made after the check, while Wicket asks for a
 password or during the session, is not seen until the next connect.
 
-`gateway = "gw.example.com"` goes through a Remote Desktop Gateway
-(`/gateway` in FreeRDP), with a `:port` if it is not 443. Wicket signs in to it
-with the profile's own user and password, so name only a gateway you trust
-with them; a separate gateway account is not supported yet. The gateway is
-always used, unless `gateway_direct_first = true` tries the host directly
-first, which can take 15 seconds to give up. Leave `gateway` out for none. The
-form has both under ADVANCED. When a connection fails, FreeRDP does not say
-whether it was at the gateway or the host, so check both.
+`gateway = "gw.example.com"` goes through a Remote Desktop Gateway (`/gateway`
+in FreeRDP), with a `:port` if it is not 443. Wicket signs in to it with the
+profile's own user and password, so name only a gateway you trust with them; a
+separate gateway account is not supported yet. The gateway is always used,
+unless `gateway_direct_first = true` tries the host directly first, which can
+take 15 seconds to give up. Leave `gateway` out for none. The form has both
+under ADVANCED. When a connection fails, FreeRDP does not say whether it was
+at the gateway or the host, so check both. A gateway that asks you to accept a
+message first needs `wicket connect` in a terminal, where FreeRDP can ask.
 
 `admin = true` asks a Windows server for its administrative session, once
 called the console session (`/admin` in FreeRDP). It is off unless set, and

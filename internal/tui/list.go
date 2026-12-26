@@ -441,12 +441,12 @@ func (m Model) detailLine(d detail, width int) string {
 	return m.styles.muted.Render(padRight(d.key, detailLabelWidth)) + "  " + st.Render(value)
 }
 
-// details lists the selected profile's fields. The host and last-used time
-// are left out when the row already shows them. The password line comes
-// after everything a profile always has, so a short card drops it first; only
-// a gateway, a session and a sharing line come later, and only when the profile
-// has a gateway, asks for the admin session or has changed what it shares, so a card that fitted
-// before still does.
+// details lists the selected profile's fields. The host and last-used time are
+// left out when the row already shows them. The password line comes after
+// everything a profile always has, so a short card drops it first; only a
+// gateway, a session and a sharing line come later, and only when the profile
+// has a gateway, asks for the admin session or has changed what it shares, so
+// a card that fitted before still does.
 func (m Model) details(p config.Profile, withHost, withLast bool) []detail {
 	var ds []detail
 	if withHost {

@@ -22,11 +22,11 @@ type Omission struct {
 
 // RDP is p as the text of a Microsoft .rdp file, with the settings it could
 // not write. It writes only what Windows Remote Desktop and FreeRDP both read
-// and wicket's importer reads back: the host, the account, the gateway, the admin session, the
-// display, the clipboard, whether all printers are shared, the sound, the
-// microphone, and the shared folders. A profile holds no password, and RDP
-// writes neither the profile's id nor its client: the id names its keyring
-// entry, which another machine does not have.
+// and wicket's importer reads back: the host, the account, the gateway, the
+// admin session, the display, the clipboard, whether all printers are shared,
+// the sound, the microphone, and the shared folders. A profile holds no
+// password, and RDP writes neither the profile's id nor its client: the id
+// names its keyring entry, which another machine does not have.
 func RDP(p config.Profile) (string, []Omission) {
 	var (
 		b       strings.Builder
@@ -48,7 +48,12 @@ func RDP(p config.Profile) (string, []Omission) {
 		line("domain", "s", p.Domain)
 	}
 	line("administrative session", "i", flag(p.Admin))
-	if p.Gateway != "" {
+	switch {
+	case strings.HasPrefix(p.Gateway, "["):
+		// FreeRDP keeps the brackets as part of the name, and without them
+		// reads the address's last group as a port.
+		omitted = append(omitted, Omission{"gateway " + p.Gateway, "FreeRDP cannot read an IPv6 gateway from a file, so the file connects directly"})
+	case p.Gateway != "":
 		method := "1" // always
 		if p.GatewayDirectFirst {
 			method = "2" // when the host cannot be reached directly

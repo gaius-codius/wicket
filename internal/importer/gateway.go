@@ -13,6 +13,7 @@ const (
 	gatewayNoUsageReason = "the file does not say when to use it; add it in wicket if you need it"
 	gatewayAzureReason   = "it signs in through a browser, which wicket does not support"
 	gatewayAccountReason = "wicket signs in to the gateway with the session's account"
+	gatewaySignInReason  = "wicket signs in to the gateway with the session's password"
 )
 
 // setGateway gives p the gateway a file names, or says why not. One that a
@@ -25,8 +26,14 @@ func setGateway(p *config.Profile, gateway string, directFirst bool) []config.Dr
 	return nil
 }
 
+// gatewayLeftOff says a gateway was left out. It names only one that is a host
+// and port: any other text may hold a password, as in https://user:pass@host.
 func gatewayLeftOff(gateway, reason string) config.DroppedShare {
-	return config.DroppedShare{Setting: "gateway " + strconv.Quote(gateway), Reason: reason}
+	setting := "gateway"
+	if config.ValidateGateway(gateway) == nil {
+		setting += " " + strconv.Quote(gateway)
+	}
+	return config.DroppedShare{Setting: setting, Reason: reason}
 }
 
 func gatewayAccountLeftOff() config.DroppedShare {
@@ -41,21 +48,33 @@ func rdpGateway(p *config.Profile, vals map[string]string) []config.DroppedShare
 	if gateway == "" {
 		return nil
 	}
+	if strings.EqualFold(strings.TrimSpace(vals["resourceprovider"]), "arm") {
+		return []config.DroppedShare{gatewayLeftOff(gateway, gatewayAzureReason)}
+	}
 	var out []config.DroppedShare
 	switch strings.TrimSpace(vals["gatewayusagemethod"]) {
 	case "1":
 		out = setGateway(p, gateway, false)
 	case "2":
 		out = setGateway(p, gateway, true)
-	case "0", "4":
+	case "0", "3", "4":
 		return []config.DroppedShare{gatewayLeftOff(gateway, gatewayOffReason)}
 	default:
 		return []config.DroppedShare{gatewayLeftOff(gateway, gatewayNoUsageReason)}
 	}
+	if p.Gateway == "" {
+		return out
+	}
 	// 0 asks for a second account. Without the key Windows shares the
 	// session's.
-	if once, ok := rdpFlag(vals["promptcredentialonce"]); ok && !once && p.Gateway != "" {
+	if once, ok := rdpFlag(vals["promptcredentialonce"]); ok && !once {
 		out = append(out, gatewayAccountLeftOff())
+	}
+	// 1 is a smart card, 2 the account signed in to Windows and 5 a cookie. A
+	// token's value is a secret, so only that there is one is said.
+	source := strings.TrimSpace(vals["gatewaycredentialssource"])
+	if source == "1" || source == "2" || source == "5" || strings.TrimSpace(vals["gatewayaccesstoken"]) != "" {
+		out = append(out, config.DroppedShare{Setting: "gateway sign-in method", Reason: gatewaySignInReason})
 	}
 	return out
 }

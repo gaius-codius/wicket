@@ -37,9 +37,12 @@ func parseINISection(data []byte, section string) (map[string]string, error) {
 			continue
 		}
 		key = strings.TrimSpace(key)
-		if key == "gateway_password" && strings.TrimSpace(value) != "" {
-			// That there was one, not what it was.
-			vals[gatewayPasswordSet] = "1"
+		if key == "gateway_password" {
+			// That there is one, not what it is. The last wins, as for any key.
+			vals[gatewayPasswordSet] = ""
+			if strings.TrimSpace(value) != "" {
+				vals[gatewayPasswordSet] = "1"
+			}
 		}
 		if key == "" || isPasswordKey(key) {
 			continue

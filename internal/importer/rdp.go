@@ -281,8 +281,11 @@ func parseRDP(data []byte) (map[string]string, error) {
 		}
 		// FreeRDP reads these only as integers, so "audiocapturemode:s:1"
 		// asks for no microphone.
-		if (key == "audiomode" || key == "audiocapturemode") && parts[1] != "i" {
-			continue
+		switch key {
+		case "audiomode", "audiocapturemode", "gatewayusagemethod", "gatewaycredentialssource", "promptcredentialonce":
+			if parts[1] != "i" {
+				continue
+			}
 		}
 		vals[key] = value
 	}

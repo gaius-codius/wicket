@@ -38,7 +38,13 @@ func TestParseRDP_Gateway(t *testing.T) {
 		{"not said", "gatewayhostname:s:gw.example\n", "", false, []string{`gateway "gw.example"`}},
 		{"own account", "gatewayhostname:s:gw.example\ngatewayusagemethod:i:1\npromptcredentialonce:i:0\n", "gw.example", false, []string{"separate gateway account"}},
 		{"never, own account", "gatewayhostname:s:gw.example\ngatewayusagemethod:i:0\npromptcredentialonce:i:0\n", "", false, []string{`gateway "gw.example"`}},
-		{"injected", "gatewayhostname:s:gw,usage-method:none\ngatewayusagemethod:i:1\npromptcredentialonce:i:0\n", "", false, []string{`gateway "gw,usage-method:none"`}},
+		{"injected", "gatewayhostname:s:gw,usage-method:none\ngatewayusagemethod:i:1\npromptcredentialonce:i:0\n", "", false, []string{"gateway"}},
+		{"password in it", "gatewayhostname:s:https://bob:GATEWAYSECRET@gw.example\ngatewayusagemethod:i:0\n", "", false, []string{"gateway"}},
+		{"browser sign-in", "gatewayhostname:s:gw.example\ngatewayusagemethod:i:1\nresourceprovider:s:ARM\n", "", false, []string{`gateway "gw.example"`}},
+		{"smart card", "gatewayhostname:s:gw.example\ngatewayusagemethod:i:1\ngatewaycredentialssource:i:1\n", "gw.example", false, []string{"gateway sign-in method"}},
+		{"any method", "gatewayhostname:s:gw.example\ngatewayusagemethod:i:1\ngatewaycredentialssource:i:4\n", "gw.example", false, nil},
+		{"token", "gatewayhostname:s:gw.example\ngatewayusagemethod:i:1\ngatewayaccesstoken:s:GATEWAYSECRET\n", "gw.example", false, []string{"gateway sign-in method"}},
+		{"usage not an integer", "gatewayhostname:s:gw.example\ngatewayusagemethod:s:1\n", "", false, []string{`gateway "gw.example"`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -48,6 +54,9 @@ func TestParseRDP_Gateway(t *testing.T) {
 			}
 			if p.Gateway != tc.gateway || p.GatewayDirectFirst != tc.directFirst || !slices.Equal(settingsLeftOff(p), tc.leftOff) {
 				t.Fatalf("gateway %q, direct first %v, left off %q", p.Gateway, p.GatewayDirectFirst, settingsLeftOff(p))
+			}
+			if got := fmt.Sprintf("%+v", p); strings.Contains(got, "GATEWAYSECRET") {
+				t.Fatalf("holds the gateway's secret: %s", got)
 			}
 		})
 	}
@@ -71,7 +80,9 @@ func TestParseRemmina_Gateway(t *testing.T) {
 		{"own user, unused", gw + "gateway_username=bob\nbase-cred-for-gw=1\n", "gw.example", false, nil},
 		{"browser sign-in", gw + "gwtransp=arm\n", "", false, []string{`gateway "gw.example"`}},
 		{"other transport", gw + "gwtransp=rpc\n", "gw.example", false, nil},
-		{"unusable", "gateway_server=https://gw.example\ngateway_username=bob\n", "", false, []string{`gateway "https://gw.example"`}},
+		{"unusable", "gateway_server=https://gw.example\ngateway_username=bob\n", "", false, []string{"gateway"}},
+		{"password in it", "gateway_server=https://bob:GATEWAYSECRET@gw.example\n", "", false, []string{"gateway"}},
+		{"password cleared", gw + "gateway_password=GATEWAYSECRET\ngateway_password=\n", "gw.example", false, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

@@ -41,6 +41,8 @@ func TestValidateGateway(t *testing.T) {
 		{"gw:0", ""},
 		{"gw:65536", ""},
 		{"gw:+1", ""},
+		{"gw:0443", ""},
+		{"[2001:db8::1]:0443", ""},
 		{"gw:x", ""},
 		{"2001:db8::1", ""},
 		{"[2001:db8::1", ""},
@@ -106,6 +108,29 @@ func TestGateway_Save(t *testing.T) {
 	}
 	if got := save("", false); got != head+tail {
 		t.Fatalf("removed:\n%s", got)
+	}
+}
+
+// A default someone wrote out stays through a save that does not touch it, with
+// its comment.
+func TestGateway_SaveKeepsWrittenDefaults(t *testing.T) {
+	t.Parallel()
+	const body = "[[profiles]]\nid = \"11111111-1111-4111-8111-111111111111\"\nname = \"work\"\nhost = \"h\"\nuser = \"u\"\n" +
+		"gateway = \"\" # after the move\ngateway_direct_first = false # policy\nadmin = false # no\n"
+	path := writeTOML(t, body)
+	c, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := c.Profile("work")
+	p.Size = "800x600"
+	upsert(t, c, p, "work")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := body + "size = \"800x600\"\n"; string(b) != want {
+		t.Fatalf("saved:\n%s\nwant:\n%s", b, want)
 	}
 }
 

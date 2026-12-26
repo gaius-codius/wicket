@@ -427,9 +427,10 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 	out["user"] = p.User
 	// Optional keys left empty are left out, rather than written as
 	// `size = ""`: an empty value means the same as no key, and a hand-edited
-	// file reads better without them. Unknown keys are still kept.
+	// file reads better without them. One already written that way stays, as
+	// it may have a comment. Unknown keys are still kept.
 	for key, v := range map[string]string{"domain": p.Domain, "size": p.Size, keyGateway: p.Gateway} {
-		if v == "" {
+		if v == "" && table[key] != any("") {
 			delete(out, key)
 		} else {
 			out[key] = v
@@ -455,7 +456,7 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 	}
 	// Settings added after v0.1 are written only when they differ from
 	// their default, so saving a profile that never touched them leaves the
-	// file as it was.
+	// file as it was. A default someone wrote out stays for the same reason.
 	for key, v := range map[string]struct{ val, def bool }{
 		"multimon":   {p.Multimon, false},
 		"clipboard":  {p.Clipboard, DefaultClipboard},
@@ -465,7 +466,7 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 
 		"gateway_direct_first": {p.GatewayDirectFirst, false},
 	} {
-		if v.val == v.def {
+		if v.val == v.def && table[key] != any(v.def) {
 			delete(out, key)
 		} else {
 			out[key] = v.val

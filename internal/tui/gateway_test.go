@@ -27,8 +27,18 @@ func TestForm_GatewaySaves(t *testing.T) {
 	// An empty gateway is none.
 	h.m = focusField(t, press(h.m, "e"), fieldGateway)
 	h.m = press(press(h.m, "ctrl+u"), "ctrl+s")
-	if p, _ := h.m.app.Cfg.Profile("work"); h.m.view != viewList || p.Gateway != "" {
-		t.Fatalf("view %v, gateway %q", h.m.view, p.Gateway)
+	if p, _ := h.m.app.Cfg.Profile("work"); h.m.view != viewList || p.Gateway != "" || p.GatewayDirectFirst {
+		t.Fatalf("view %v, gateway %q, direct first %v", h.m.view, p.Gateway, p.GatewayDirectFirst)
+	}
+}
+
+// Written by hand with no gateway, the setting is not the save's to remove.
+func TestForm_KeepsAHandWrittenGatewayDirectFirst(t *testing.T) {
+	h := newHarness(t, fixtureTOML("work", "h", "u")+"gateway_direct_first = true\n", secret.NewMemory())
+	h.m = focusField(t, press(h.m, "e"), fieldDomain)
+	h.m = press(typeInto(h.m, "CORP"), "ctrl+s")
+	if p, _ := h.m.app.Cfg.Profile("work"); p.Domain != "CORP" || !p.GatewayDirectFirst {
+		t.Fatalf("saved %+v", p)
 	}
 }
 

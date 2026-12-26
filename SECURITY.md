@@ -20,9 +20,9 @@ The latest release. There are no backports to earlier tags.
 - **Passwords never reach the config file.** They live in the platform keyring
   (Secret Service on Linux, Keychain on macOS), keyed by `service=wicket`, the
   config path and a stable per-profile `profile_id` UUID (not the display
-  name). A config file that already contains
-  a key named `password`, `pass`, `secret`, `passwd` or `gateway_password` has it stripped on load,
-  reported as a warning, and never written back.
+  name). A config file that already contains a key named `password`, `pass`,
+  `secret`, `passwd` or `gateway_password` has it stripped on load, reported
+  as a warning, and never written back.
 - **Passwords never reach the process table.** The FreeRDP child's command
   line is `/args-from:fd:3` alone. Its arguments, the password last as `/p:`,
   are written a line each to a private pipe on its file descriptor 3, which

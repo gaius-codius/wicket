@@ -274,6 +274,10 @@ func FuzzSave(f *testing.F) {
 	for _, op := range []uint8{0, 4, 8, 12} {
 		f.Add([]byte(profile+"monitors = [\n  1, # left\n  0,\n]\nmultimon = true\n"), op)
 	}
+	for _, op := range []uint8{0, 16, 32} {
+		f.Add([]byte(profile+"gateway = \"gw\" # ours\ngateway_direct_first = true\n"), op)
+		f.Add([]byte(profile+"gateway = '' # none\ngateway_direct_first = false # yet\n"), op)
+	}
 	f.Fuzz(func(t *testing.T, src []byte, op uint8) {
 		d, err := parseDocument(src)
 		if err != nil {
@@ -300,6 +304,12 @@ func FuzzSave(f *testing.F) {
 				p.Multimon, p.Monitors = true, Monitors{3, 2}
 			case 8:
 				p.Multimon, p.Monitors = false, nil
+			}
+			switch op & 48 {
+			case 16:
+				p.Gateway, p.GatewayDirectFirst = "[2001:db8::1]:8443", true
+			case 32:
+				p.Gateway, p.GatewayDirectFirst = "", false
 			}
 			d.setProfile(0, applyProfile(d.profiles[0], p))
 			fallthrough

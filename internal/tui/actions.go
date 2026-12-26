@@ -174,6 +174,11 @@ func (a *App) planSave(oldName string, newP config.Profile, intent PasswordInten
 	// space was the only way to see "must not have leading or trailing
 	// whitespace" -- the validator still guards a hand-edited config file.
 	trim(&newP.Name, &newP.Host, &newP.User, &newP.Domain, &newP.Client, &newP.Size, &newP.Printer.Name, &newP.Gateway)
+	// When to use a gateway goes with the gateway, or it would apply unseen to
+	// the next one. One written by hand with no gateway is left as it is.
+	if old, _ := a.Cfg.Profile(oldName); newP.Gateway == "" && (old.Gateway != "" || !old.GatewayDirectFirst) {
+		newP.GatewayDirectFirst = false
+	}
 	// The in-use rules are asked here, before any keyring work, so a host
 	// Upsert would refuse costs nothing and reports like every other field
 	// error rather than after a password has been copied.

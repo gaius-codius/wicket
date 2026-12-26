@@ -170,7 +170,9 @@ unless you give `--force`; export exits 1 when a profile was not written.
 Passwords live in the platform keyring (libsecret on Linux, Keychain on macOS), never in TOML. Each profile has a stable `id` (UUID) used as the keyring identity so a renamed or recreated display name cannot claim another profile's secret. Hand-editing `config.toml` is
 fine: a save from the TUI changes only the values, keys and profiles it has
 to, and leaves the rest of the file, comments and formatting included, as it
-was. Deleting a profile also removes the comment lines directly above it. A
+was. Deleting a profile also removes the comment lines directly above it, and
+removing a shared folder removes the comment on its line. The TUI says so when
+a save loses any other comment inside a `shares` list. A
 file laid out in a way Wicket cannot edit in place, such as profiles written
 as an inline array, is rewritten in full instead, and the TUI says so.
 

@@ -514,6 +514,36 @@ func TestSaveProfile_WarnsWhenTheConfigIsRewritten(t *testing.T) {
 	}
 }
 
+// A save that keeps the file but loses a comment inside a shares list says
+// so. A comment that goes with the share it is beside is no loss.
+func TestSaveProfile_WarnsWhenAShareCommentIsLost(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		name, shares string
+		warn         bool
+	}{
+		{"beside the removed share", "[\n  { path = \"" + dir + "\" }, # docs\n]", false},
+		{"on its own line", "[\n  # off for now\n  { path = \"" + dir + "\" },\n]", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := testApp(t, fixtureTOML("work", "h", "u")+"shares = "+tc.shares+"\n", nil)
+			p, _ := a.Cfg.Profile("work")
+			if len(p.Shares) != 1 {
+				t.Fatalf("shares %v", p.Shares)
+			}
+			p.Shares = nil
+			warns, err := a.SaveProfile(bg, "work", p, PasswordIntent{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := strings.Contains(strings.Join(warns, "\n"), "comments inside the shares list")
+			if got != tc.warn {
+				t.Fatalf("warnings %q, want the comments warning: %v", warns, tc.warn)
+			}
+		})
+	}
+}
+
 // Issue #24: a leftover keyring secret from a deleted profile must not be
 // inherited by a later profile that reuses the same display name (and
 // host/user/domain). UUID identities make the new profile a different key,

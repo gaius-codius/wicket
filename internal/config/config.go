@@ -20,11 +20,19 @@ type Config struct {
 	// rewrote is set when the last save could not patch the file and wrote
 	// it out in full, losing its comments and formatting.
 	rewrote bool
+	// lostComments is set when the last save edited the file in place but
+	// lost a comment inside a shares array.
+	lostComments bool
 }
 
 // Rewrote reports whether the last save rewrote the file in full rather than
 // editing it in place, so comments and formatting in it were lost.
 func (c *Config) Rewrote() bool { return c.rewrote }
+
+// LostShareComments reports whether the last save edited the file in place
+// but could not keep a comment inside a profile's shares, other than one
+// beside a share it removed.
+func (c *Config) LostShareComments() bool { return c.lostComments }
 
 // Path is the canonical config path.
 func (c *Config) Path() string { return c.path }
@@ -418,6 +426,7 @@ func (c *Config) save() error {
 		return err
 	}
 	c.rewrote = !patched
+	c.lostComments = c.doc.lostComments
 	return nil
 }
 

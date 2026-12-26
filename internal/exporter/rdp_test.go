@@ -244,7 +244,7 @@ func TestRDP_MultimonIsFullScreen(t *testing.T) {
 func TestRDP_ChosenMonitorsAreLeftOut(t *testing.T) {
 	t.Parallel()
 	p := minimalProfile()
-	p.Multimon, p.Monitors = true, config.Monitors{4, 3}
+	p.Monitors = config.Monitors{4, 3}
 	text, omitted := RDP(p)
 	if !strings.Contains(text, "use multimon:i:1\n") || strings.Contains(text, "selectedmonitors") {
 		t.Fatalf("text:\n%s", text)

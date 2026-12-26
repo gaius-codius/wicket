@@ -207,12 +207,13 @@ shares = [
 `monitors` picks the monitors a session uses (`/monitors` in FreeRDP), full
 screen, by the numbers your profile's client gives them. List them with that
 client, such as `sdl-freerdp3 /list:monitor`. The first is the remote
-machine's main one, and leaving `monitors` out uses all of them. The numbers
-belong to one client: the same two screens can be 0 and 1 in `xfreerdp3` and 3
-and 4 in `sdl-freerdp3`. They can also change when you unplug or rearrange
-screens. Wicket cannot check them when you save. With a number that is not
-there, FreeRDP usually stops before it connects, and the TUI says to check the
-numbers; `xfreerdp3` may instead leave that monitor out without saying so.
+machine's main one. With `multimon` on and no `monitors`, all of them are
+used. The numbers belong to one client: the same two screens can be 0 and 1 in
+`xfreerdp3` and 3 and 4 in `sdl-freerdp3`. They can also change when you
+unplug or rearrange screens. Wicket cannot check them when you save. With a
+number that is not there, FreeRDP usually stops before it connects, and the
+TUI says to check the numbers; `xfreerdp3` may instead leave that monitor out
+without saying so.
 
 `printer = true` shares every printer this machine has: the remote machine
 sees their names, and programs there can print to them without asking.

@@ -50,7 +50,7 @@ func RDP(p config.Profile) (string, []Omission) {
 	line("administrative session", "i", flag(p.Admin))
 	// Multimon is full screen across every monitor; a loaded config already
 	// has Fullscreen on beside it, but the file must not rely on that.
-	fullscreen := p.Fullscreen || p.Multimon
+	fullscreen := p.Fullscreen || p.SpansMonitors()
 	if fullscreen {
 		line("screen mode id", "i", "2")
 	} else {
@@ -62,8 +62,8 @@ func RDP(p config.Profile) (string, []Omission) {
 	} else if s := strings.TrimSpace(p.Size); s != "" {
 		omitted = append(omitted, Omission{"size " + s, ".rdp sets a size only in pixels, at most 65535"})
 	}
-	line("use multimon", "i", flag(p.Multimon))
-	if p.Multimon && len(p.Monitors) > 0 {
+	line("use multimon", "i", flag(p.SpansMonitors()))
+	if len(p.Monitors) > 0 {
 		omitted = append(omitted, Omission{"monitors " + p.Monitors.String(), "the numbers mean something only to this computer's client; the file uses all monitors"})
 	}
 	line("redirectclipboard", "i", flag(p.Clipboard))

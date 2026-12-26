@@ -82,7 +82,7 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 	// Its numbers are those of the Windows machine the file is from, and
 	// count for nothing there without use multimon.
 	if p.Multimon && strings.TrimSpace(vals["selectedmonitors"]) != "" {
-		refused = append(refused, config.DroppedShare{Setting: "monitors", Reason: selectedMonitorsReason})
+		refused = append(refused, config.DroppedShare{Setting: "chosen monitors", Reason: selectedMonitorsReason})
 	}
 	w := strings.TrimSpace(vals["desktopwidth"])
 	h := strings.TrimSpace(vals["desktopheight"])
@@ -134,7 +134,7 @@ func rdpFlag(v string) (on, ok bool) {
 
 // selectedMonitorsReason is why an import uses every monitor rather than the
 // ones a file selects.
-const selectedMonitorsReason = "the file's monitor numbers are not this computer's, so all are used; choose in wicket"
+const selectedMonitorsReason = "the file's numbers are another computer's, so all monitors are used; choose in wicket"
 
 // noAudioModeReason is why an import leaves the sound off when a file does
 // not say. Windows Remote Desktop would play it here.

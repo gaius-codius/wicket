@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/gaius-codius/wicket/internal/config"
 	"github.com/gaius-codius/wicket/internal/rdp"
 	"github.com/gaius-codius/wicket/internal/secret"
@@ -114,7 +116,7 @@ func TestForm_MonitorsProblemsStayOnTheRow(t *testing.T) {
 // goes back.
 func TestForm_MonitorsWarnWhenTheClientChanges(t *testing.T) {
 	h := monitorsForm(t, "fullscreen = true\nmultimon = true\nmonitors = [3]\n")
-	if out := screen(h.m); strings.Contains(out, staleMonitors) || !strings.Contains(out, "sdl-freerdp3 /list:monitor lists them; they can change. The first is main.") {
+	if out := screen(h.m); strings.Contains(out, staleMonitors) || !strings.Contains(out, "Main first, from sdl-freerdp3 /list:monitor. ← from the start goes back.") {
 		t.Fatalf("before any change:\n%s", out)
 	}
 	h.m = focusField(t, h.m, fieldClient)
@@ -129,13 +131,48 @@ func TestForm_MonitorsWarnWhenTheClientChanges(t *testing.T) {
 	if out := screen(h.m); !strings.Contains(out, staleMonitors) || !strings.Contains(out, "xfreerdp3 /list:monitor") {
 		t.Fatalf("the help is not for the new client:\n%s", out)
 	}
-	h.m = press(h.m, "backspace")
+	h.m = typeInto(h.m, " ")
+	if out := screen(h.m); !strings.Contains(out, staleMonitors) {
+		t.Fatalf("a space answered the warning:\n%s", out)
+	}
+	h.m = press(h.m, "ctrl+u")
 	h.m = typeInto(h.m, "0")
 	if out := screen(h.m); strings.Contains(out, staleMonitors) {
 		t.Fatalf("still warns about retyped numbers:\n%s", out)
 	}
 	if p := savedMonitors(t, h); p.Client != rdp.ClientX11 || !slices.Equal(p.Monitors, config.Monitors{0}) {
 		t.Fatalf("saved %+v", p)
+	}
+}
+
+// The numbers, with and without the warning, stay inside the panel at every
+// width; TestForm_RowsNeverWrap sweeps the form without them.
+func TestForm_MonitorsNeverWrap(t *testing.T) {
+	for _, list := range []string{"[3]", "[65535, 65534, 65533, 65532, 65531, 65530, 65529, 65528]"} {
+		h := monitorsForm(t, "monitors = "+list+"\n")
+		stale := h.m
+		stale = press(focusField(t, stale, fieldClient), "right")
+		if !stale.form.monitorsStale() {
+			t.Fatal("no warning to draw")
+		}
+		for _, opened := range []Model{h.m, stale} {
+			for _, w := range span(widthTiny, panelNormal, breakpoints...) {
+				for _, height := range []int{heightTiny, 14, 40} {
+					nm, _ := opened.Update(teaWin(w, height))
+					m := nm.(Model)
+					for _, id := range []int{fieldName, fieldMultimon, fieldClient} {
+						m = focusField(t, m, id)
+						lo := m.panelLayout()
+						m.fitChrome(&lo)
+						for ln := range strings.SplitSeq(m.viewForm(lo), "\n") {
+							if got := lipgloss.Width(ln); got > lo.Inner {
+								t.Fatalf("%dx%d: %d cells in a %d-cell panel: %q", w, height, got, lo.Inner, stripANSI(ln))
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 }
 

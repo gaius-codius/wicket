@@ -350,7 +350,7 @@ func (f formState) monitorsHelp() string {
 	if f.monitorsStale() {
 		return "These were for " + cmp.Or(f.monitorsFor, "another client") + ". See " + list + "."
 	}
-	return list + " lists them; they can change. The first is main."
+	return "Main first, from " + list + ". `←` from the start goes back."
 }
 
 // customChoice is the client row's last choice, which makes it a text input.
@@ -465,6 +465,8 @@ func (f *formState) clientHelp() string {
 	switch {
 	case f.detected == 0:
 		return "No FreeRDP 3 client found on PATH. Type a binary name."
+	case f.clientCustom() && f.monitorsStale():
+		return "Clients number monitors differently: check the monitors row. `←` goes back."
 	case f.clientCustom():
 		return "Any FreeRDP-compatible binary on PATH. `←` from the start goes back."
 	case f.clients[f.clientAt] == f.clientMissing:
@@ -473,6 +475,10 @@ func (f *formState) clientHelp() string {
 		// A known name on PATH that discovery passed over: an unsuffixed
 		// client that did not report FreeRDP 3.
 		return "Not FreeRDP 3 by its --version; kept until you choose another." + choose
+	}
+	// After what is wrong with the client itself.
+	if f.monitorsStale() {
+		return "Clients number monitors differently: check the monitors row."
 	}
 	if about, ok := rdp.AboutClient(f.clients[f.clientAt]); ok {
 		return about + "." + choose
@@ -488,9 +494,6 @@ func (m *Model) formHelpLine(id, width int) string {
 	}
 	if id == fieldClient {
 		text = m.form.clientHelp()
-		if m.form.monitorsStale() {
-			text = "Clients number monitors differently: check the monitors row."
-		}
 	}
 	if id == fieldMultimon && m.form.monitorsAt == monitorsChosen {
 		text = m.form.monitorsHelp()

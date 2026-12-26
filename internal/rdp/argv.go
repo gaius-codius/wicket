@@ -45,10 +45,10 @@ func BuildCheckedPlan(p config.Profile, checked config.CheckedShares) (Plan, err
 		// takes "1920X1080", but FreeRDP splits on a lowercase x only.
 		args = append(args, "/size:"+strings.ToLower(size))
 	}
-	if p.Fullscreen || p.Multimon {
+	if p.Fullscreen || p.SpansMonitors() {
 		args = append(args, "/f")
 	}
-	if p.Multimon {
+	if p.SpansMonitors() {
 		args = append(args, "/multimon")
 		// Never an empty "/monitors:", which FreeRDP refuses.
 		if len(p.Monitors) > 0 {

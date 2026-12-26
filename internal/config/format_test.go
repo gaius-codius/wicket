@@ -271,6 +271,9 @@ func FuzzSave(f *testing.F) {
 		f.Add([]byte(profile+"shares = [{ path = \"/srv\", x = { y = 1.5, z = 07:32:00 }, d = 2026-01-02 }]\n"), op)
 		f.Add([]byte(profile+"shares = [{ path = \"/srv\", password = \"x\" }]\n"), op)
 	}
+	for _, op := range []uint8{0, 4, 8, 12} {
+		f.Add([]byte(profile+"monitors = [\n  1, # left\n  0,\n]\nmultimon = true\n"), op)
+	}
 	f.Fuzz(func(t *testing.T, src []byte, op uint8) {
 		d, err := parseDocument(src)
 		if err != nil {
@@ -291,6 +294,12 @@ func FuzzSave(f *testing.F) {
 			p.Size = "100%"
 			if op&2 != 0 {
 				p.Shares = append(p.Shares, Share{Path: "/fuzz-new"})
+			}
+			switch op & 12 {
+			case 4:
+				p.Multimon, p.Monitors = true, Monitors{3, 2}
+			case 8:
+				p.Multimon, p.Monitors = false, nil
 			}
 			d.setProfile(0, applyProfile(d.profiles[0], p))
 			fallthrough

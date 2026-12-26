@@ -724,8 +724,12 @@ func (f *formState) editText(msg tea.Msg) {
 	before := *v
 	*v = in.Value()
 	if id == fieldMultimon && *v != before {
+		was := f.p.Monitors
 		f.p.Monitors, _ = f.typedMonitors()
-		f.monitorsFor = f.p.Client
+		// A space or a comma more says nothing about the new client.
+		if !slices.Equal(was, f.p.Monitors) {
+			f.monitorsFor = f.p.Client
+		}
 	}
 	if id == fieldPassword && before == "" && *v != "" {
 		f.forget = false

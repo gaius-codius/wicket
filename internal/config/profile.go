@@ -81,6 +81,13 @@ func DefaultProfile() Profile {
 	}
 }
 
+// SpansMonitors reports whether the session takes more than the one monitor
+// a client picks: every one, or a chosen list, which a caller in Go can set
+// without Multimon. A loaded config turns Multimon on beside a list.
+func (p Profile) SpansMonitors() bool {
+	return p.Multimon || len(p.Monitors) > 0
+}
+
 // Clone is p with its own lists. A plain assignment still shares Shares and
 // Monitors, so an edit of one copy would change the other.
 func (p Profile) Clone() Profile {

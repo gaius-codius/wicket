@@ -355,7 +355,7 @@ func (a *App) lostCommentsWarning() []string {
 		return []string{"config.toml was rewritten in full; its comments and formatting were not kept"}
 	}
 	if a.Cfg.LostComments() {
-		return []string{"some comments inside a list in config.toml were lost, or may be beside another folder"}
+		return []string{"some comments inside a list in config.toml were lost, or may be beside another entry"}
 	}
 	return nil
 }

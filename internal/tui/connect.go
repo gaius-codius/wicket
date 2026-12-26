@@ -296,7 +296,7 @@ const (
 // there now, which both clients end the same way, and another client would
 // number them differently.
 func (a *App) fullscreenHint(p config.Profile, o rdp.Outcome) (action, why string) {
-	if p.Multimon && len(p.Monitors) > 0 && o.PreConnectFailed() {
+	if len(p.Monitors) > 0 && o.PreConnectFailed() {
 		return "Check the monitor numbers with " + o.Client + " /list:monitor, or use all monitors.",
 			"A chosen monitor may not be there: the numbers can change with your screens."
 	}

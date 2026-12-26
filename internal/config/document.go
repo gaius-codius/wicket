@@ -237,11 +237,8 @@ func profileFromTable(m map[string]any) (Profile, error) {
 	// A list of monitors is of no use without multimon, and that is full
 	// screen, so a hand-edited one without the others loads with them, and
 	// the form shows what will run.
-	if len(p.Monitors) > 0 {
-		p.Multimon = true
-	}
-	if p.Multimon {
-		p.Fullscreen = true
+	if p.SpansMonitors() {
+		p.Multimon, p.Fullscreen = true, true
 	}
 	if err := ValidateProfile(p); err != nil {
 		return Profile{}, err

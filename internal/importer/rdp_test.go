@@ -131,7 +131,7 @@ func TestParseRDP_SelectedMonitors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		said := slices.ContainsFunc(p.Refused, func(d config.DroppedShare) bool { return d.Setting == "monitors" })
+		said := slices.ContainsFunc(p.Refused, func(d config.DroppedShare) bool { return d.Setting == "chosen monitors" })
 		if p.Multimon != tc.multimon || len(p.Monitors) != 0 || said != tc.say {
 			t.Errorf("%q: multimon %v monitors %v, refused %v", tc.lines, p.Multimon, p.Monitors, p.Refused)
 		}

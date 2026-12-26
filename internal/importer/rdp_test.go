@@ -113,7 +113,7 @@ func TestParseRDP_Multimon(t *testing.T) {
 }
 
 // A file's chosen monitors are another computer's numbers: the profile uses
-// all of them and the import says what it left out. Without use multimon they
+// all of them and the import says what it left out. With use multimon off they
 // chose nothing, so there is nothing to say.
 func TestParseRDP_SelectedMonitors(t *testing.T) {
 	t.Parallel()
@@ -125,7 +125,7 @@ func TestParseRDP_SelectedMonitors(t *testing.T) {
 		{"use multimon:i:1\nselectedmonitors:s:\n", true, false},
 		{"use multimon:i:1\n", true, false},
 		{"use multimon:i:0\nselectedmonitors:s:0,2\n", false, false},
-		{"selectedmonitors:s:0,2\n", false, false},
+		{"selectedmonitors:s:0,2\n", false, true},
 	} {
 		p, _, err := ParseRDP([]byte("full address:s:h\nusername:s:u\n"+tc.lines), "x")
 		if err != nil {

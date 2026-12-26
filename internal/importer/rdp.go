@@ -79,10 +79,14 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 		p.Multimon = true
 		p.Fullscreen = true
 	}
-	// Its numbers are those of the Windows machine the file is from, and
-	// count for nothing there without use multimon.
-	if p.Multimon && strings.TrimSpace(vals["selectedmonitors"]) != "" {
-		refused = append(refused, config.DroppedShare{Setting: "chosen monitors", Reason: selectedMonitorsReason})
+	if strings.TrimSpace(vals["selectedmonitors"]) != "" {
+		// A file that turns use multimon off chose nothing with them. One
+		// that does not mention it may have meant to.
+		if _, said := rdpFlag(vals["use multimon"]); p.Multimon {
+			refused = append(refused, config.DroppedShare{Setting: "chosen monitors", Reason: selectedMonitorsReason + ", so all monitors are used; choose in wicket"})
+		} else if !said {
+			refused = append(refused, config.DroppedShare{Setting: "chosen monitors", Reason: selectedMonitorsReason + "; choose in wicket"})
+		}
 	}
 	w := strings.TrimSpace(vals["desktopwidth"])
 	h := strings.TrimSpace(vals["desktopheight"])
@@ -132,9 +136,9 @@ func rdpFlag(v string) (on, ok bool) {
 	return n != 0, true
 }
 
-// selectedMonitorsReason is why an import uses every monitor rather than the
-// ones a file selects.
-const selectedMonitorsReason = "the file's numbers are another computer's, so all monitors are used; choose in wicket"
+// selectedMonitorsReason is why an import does not take the monitors a file
+// selects.
+const selectedMonitorsReason = "the file's numbers are another computer's"
 
 // noAudioModeReason is why an import leaves the sound off when a file does
 // not say. Windows Remote Desktop would play it here.

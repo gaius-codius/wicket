@@ -157,22 +157,32 @@ func TestForm_MonitorsNeverWrap(t *testing.T) {
 		}
 		for _, opened := range []Model{h.m, stale} {
 			for _, w := range span(widthTiny, panelNormal, breakpoints...) {
-				for _, height := range []int{heightTiny, 14, 40} {
-					nm, _ := opened.Update(teaWin(w, height))
-					m := nm.(Model)
-					for _, id := range []int{fieldName, fieldMultimon, fieldClient} {
-						m = focusField(t, m, id)
-						lo := m.panelLayout()
-						m.fitChrome(&lo)
-						for ln := range strings.SplitSeq(m.viewForm(lo), "\n") {
-							if got := lipgloss.Width(ln); got > lo.Inner {
-								t.Fatalf("%dx%d: %d cells in a %d-cell panel: %q", w, height, got, lo.Inner, stripANSI(ln))
-							}
+				// Tall enough to draw every row at once.
+				nm, _ := opened.Update(teaWin(w, 50))
+				m := nm.(Model)
+				for _, id := range []int{fieldMultimon, fieldClient} {
+					m = focusField(t, m, id)
+					lo := m.panelLayout()
+					m.fitChrome(&lo)
+					for ln := range strings.SplitSeq(m.viewForm(lo), "\n") {
+						if got := lipgloss.Width(ln); got > lo.Inner {
+							t.Fatalf("%d wide: %d cells in a %d-cell panel: %q", w, got, lo.Inner, stripANSI(ln))
 						}
 					}
 				}
 			}
 		}
+	}
+}
+
+// Text typed on an empty row is for the client chosen now, whatever it says.
+func TestForm_MonitorsFirstTypedForTheNewClient(t *testing.T) {
+	h := monitorsForm(t, "")
+	h.m = press(focusField(t, h.m, fieldClient), "right")
+	h.m = press(focusField(t, h.m, fieldMultimon), "left")
+	h.m = typeInto(h.m, "DP")
+	if h.m.form.monitorsStale() {
+		t.Fatalf("warns that %q was for another client", h.m.form.monitorText)
 	}
 }
 

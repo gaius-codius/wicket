@@ -726,8 +726,9 @@ func (f *formState) editText(msg tea.Msg) {
 	if id == fieldMultimon && *v != before {
 		was := f.p.Monitors
 		f.p.Monitors, _ = f.typedMonitors()
-		// A space or a comma more says nothing about the new client.
-		if !slices.Equal(was, f.p.Monitors) {
+		// A space or a comma more says nothing about the new client, but
+		// anything typed on an empty row is for it.
+		if before == "" || !slices.Equal(was, f.p.Monitors) {
 			f.monitorsFor = f.p.Client
 		}
 	}

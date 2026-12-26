@@ -361,11 +361,13 @@ func TestForm_ArrowKeysMoveFields(t *testing.T) {
 	if h.m.form.field != fieldMultimon {
 		t.Fatalf("after 6 downs: %d", h.m.form.field)
 	}
-	h.m = press(h.m, "down", "down", "down", "down", "down", "down", "down", "down", "down", "down", "down", "down")
+	for range fieldCount {
+		h.m = press(h.m, "down")
+	}
 	if h.m.form.field != fieldAdmin {
 		t.Fatalf("down past last field should stop at last: %d", h.m.form.field)
 	}
-	h.m = press(h.m, "up", "up")
+	h.m = press(h.m, "up", "up", "up", "up")
 	if h.m.form.field != fieldPassword {
 		t.Fatalf("up: %d", h.m.form.field)
 	}
@@ -545,7 +547,7 @@ func TestForm_TabFollowsTheSections(t *testing.T) {
 	want := []int{
 		fieldName, fieldHost, fieldUser, fieldDomain, fieldSize, fieldFullscreen,
 		fieldMultimon, fieldDynamic, fieldScale, fieldClipboard, fieldPrinter, fieldSound, fieldMicrophone, fieldShareHome, fieldShareAdd,
-		fieldPassword, fieldForget, fieldClient, fieldAdmin,
+		fieldPassword, fieldForget, fieldClient, fieldGateway, fieldGatewayUse, fieldAdmin,
 	}
 	for i, id := range want {
 		if m.form.field != id {
@@ -564,7 +566,7 @@ func TestForm_TabFollowsTheSections(t *testing.T) {
 		"CONNECTION", "name:", "host:", "user:", "domain:", "DISPLAY", "size:",
 		"fullscreen:", "monitors:", "dynamic resolution:", "scale:", "SHARING", "clipboard:",
 		"printer:", "sound:", "microphone:", "home folder:", "add folder:", "PASSWORD", "  password:", "forget password:",
-		"ADVANCED", "client:", "admin session:",
+		"ADVANCED", "client:", "gateway:", "use gateway:", "admin session:",
 	} {
 		i := strings.Index(out, s)
 		if i <= at {
@@ -789,6 +791,8 @@ share_home = true
 printer = "Office"
 sound = "remote"
 microphone = true
+gateway = "gw.example"
+gateway_direct_first = true
 admin = true
 notes = "about the original"
 `

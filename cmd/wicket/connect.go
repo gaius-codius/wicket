@@ -125,8 +125,16 @@ func runConnect(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, out.StartErr)
 		return 2
 	}
-	if out.MaybeCertificate() && launcher.Terminal == nil {
-		fmt.Fprintf(stderr, "%s: TLS connection failed. If the server's certificate is new or has changed, run `wicket connect %s` in the foreground of a terminal, with its output on the terminal: FreeRDP shows the certificate there and asks before trusting it.\n", plan.Client, shellQuote(name))
+	certificate := out.MaybeCertificate() && launcher.Terminal == nil
+	if p.Gateway != "" && out.MaybeGateway() && !certificate {
+		fmt.Fprintf(stderr, "%s: %s. It may be the gateway, %s, or the host that failed: FreeRDP does not say which.\n", plan.Client, out.Reason(), p.Gateway)
+	}
+	if certificate {
+		whose := "server's"
+		if p.Gateway != "" {
+			whose = "server's or gateway's"
+		}
+		fmt.Fprintf(stderr, "%s: TLS connection failed. If the %s certificate is new or has changed, run `wicket connect %s` in the foreground of a terminal, with its output on the terminal: FreeRDP shows the certificate there and asks before trusting it.\n", plan.Client, whose, shellQuote(name))
 	}
 	lacks, sig := lacksPrinting(launcher, p, out)
 	if sig != 0 {

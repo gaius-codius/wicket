@@ -64,6 +64,9 @@ func ValidateProfile(p Profile) error {
 	if err := validatePrinter(p.Printer); err != nil {
 		return err
 	}
+	if err := ValidateGateway(p.Gateway); err != nil {
+		return err
+	}
 	if err := validateSound(p.Sound); err != nil {
 		return err
 	}

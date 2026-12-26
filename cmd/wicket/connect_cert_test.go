@@ -114,7 +114,7 @@ func TestConnect_CertificateRefusedOffTerminal(t *testing.T) {
 	if got.code != 143 {
 		t.Fatalf("exit %d, stderr %q", got.code, got.stderr)
 	}
-	for _, want := range []string{"TLS connection failed", "certificate is new or has changed", "wicket connect work", "in the foreground of a terminal", "with its output on the terminal"} {
+	for _, want := range []string{"TLS connection failed", "the server's certificate is new or has changed", "wicket connect work", "in the foreground of a terminal", "with its output on the terminal"} {
 		if !strings.Contains(got.stderr, want) {
 			t.Fatalf("stderr %q, want it to say %q", got.stderr, want)
 		}

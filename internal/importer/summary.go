@@ -57,12 +57,19 @@ func WriteSummary(w io.Writer, imported []config.Profile, dropped []config.Dropp
 	fmt.Fprintln(w, passwordNotice)
 }
 
-// details is the account a profile signs in as, then the settings an
-// import carried over that differ from a new profile's: the admin session
-// when it is on, the clipboard when it is off, a shared printer, the sound and
-// the microphone when they are on, and each shared folder.
+// details is the account a profile signs in as, then the settings an import
+// carried over that differ from a new profile's: the gateway, the admin
+// session when it is on, the clipboard when it is off, a shared printer, the
+// sound and the microphone when they are on, and each shared folder.
 func details(p config.Profile) string {
 	parts := []string{account(p)}
+	if p.Gateway != "" {
+		gw := "gateway " + p.Gateway
+		if p.GatewayDirectFirst {
+			gw += " when needed"
+		}
+		parts = append(parts, gw)
+	}
 	if p.Admin {
 		parts = append(parts, "admin session")
 	}

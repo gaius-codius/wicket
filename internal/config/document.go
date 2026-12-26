@@ -25,6 +25,8 @@ var secretKeyNames = map[string]struct{}{
 	"pass":     {},
 	"secret":   {},
 	"passwd":   {},
+	// Not a key Wicket has, but one a hand might add beside gateway.
+	"gateway_password": {},
 }
 
 type document struct {
@@ -228,6 +230,12 @@ func profileFromTable(m map[string]any) (Profile, error) {
 	if err := assignBool(m, "microphone", &p.Microphone); err != nil {
 		return Profile{}, err
 	}
+	if err := assignString(m, keyGateway, &p.Gateway, true); err != nil {
+		return Profile{}, err
+	}
+	if err := assignBool(m, "gateway_direct_first", &p.GatewayDirectFirst); err != nil {
+		return Profile{}, err
+	}
 	if err := assignBool(m, "admin", &p.Admin); err != nil {
 		return Profile{}, err
 	}
@@ -419,9 +427,10 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 	out["user"] = p.User
 	// Optional keys left empty are left out, rather than written as
 	// `size = ""`: an empty value means the same as no key, and a hand-edited
-	// file reads better without them. Unknown keys are still kept.
-	for key, v := range map[string]string{"domain": p.Domain, "size": p.Size} {
-		if v == "" {
+	// file reads better without them. One already written that way stays, as
+	// it may have a comment. Unknown keys are still kept.
+	for key, v := range map[string]string{"domain": p.Domain, "size": p.Size, keyGateway: p.Gateway} {
+		if v == "" && table[key] != any("") {
 			delete(out, key)
 		} else {
 			out[key] = v
@@ -447,15 +456,17 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 	}
 	// Settings added after v0.1 are written only when they differ from
 	// their default, so saving a profile that never touched them leaves the
-	// file as it was.
+	// file as it was. A default someone wrote out stays for the same reason.
 	for key, v := range map[string]struct{ val, def bool }{
 		"multimon":   {p.Multimon, false},
 		"clipboard":  {p.Clipboard, DefaultClipboard},
 		"share_home": {p.ShareHome, false},
 		"microphone": {p.Microphone, false},
 		"admin":      {p.Admin, false},
+
+		"gateway_direct_first": {p.GatewayDirectFirst, false},
 	} {
-		if v.val == v.def {
+		if v.val == v.def && table[key] != any(v.def) {
 			delete(out, key)
 		} else {
 			out[key] = v.val

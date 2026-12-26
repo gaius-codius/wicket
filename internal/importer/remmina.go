@@ -104,8 +104,10 @@ func ParseRemmina(data []byte, sourceName string) (config.Import, Skip, error) {
 	if on, ok := keyFileBool(vals["console"]); ok {
 		p.Admin = on
 	}
-	var refused []config.DroppedShare
-	p.Shares, refused = remminaShares(vals["sharefolder"], vals["drive"])
+	refused := remminaGateway(&p, vals)
+	var folders []config.DroppedShare
+	p.Shares, folders = remminaShares(vals["sharefolder"], vals["drive"])
+	refused = append(refused, folders...)
 	if on, ok := keyFileBool(vals["shareprinter"]); ok && on {
 		// Remmina shares only the printers printer_overrides lists, when it
 		// lists any, so all of them would be more than the file shared.

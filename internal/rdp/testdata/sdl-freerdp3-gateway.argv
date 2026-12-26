@@ -1,0 +1,7 @@
+sdl-freerdp3
+/v:h
+/u:u
+/d:CORP
+/gateway:g:gw.example.com:8443
+/admin
++dynamic-resolution

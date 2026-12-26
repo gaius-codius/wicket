@@ -1,0 +1,5 @@
+xfreerdp3
+/v:h
+/u:u
+/gateway:g:gw.example.com,usage-method:detect
++dynamic-resolution

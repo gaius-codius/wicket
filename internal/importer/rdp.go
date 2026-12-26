@@ -62,6 +62,7 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 	p.Name = name
 	p.Host = withPort(strings.TrimSpace(vals["full address"]), vals["server port"])
 	p.User, p.Domain = splitAccount(vals["username"], vals["domain"])
+	refused = append(refused, rdpGateway(&p, vals)...)
 	// connect to console is the older name of administrative session, which
 	// wins when a file has both, as FreeRDP reads them.
 	for _, key := range []string{"connect to console", "administrative session"} {
@@ -280,8 +281,11 @@ func parseRDP(data []byte) (map[string]string, error) {
 		}
 		// FreeRDP reads these only as integers, so "audiocapturemode:s:1"
 		// asks for no microphone.
-		if (key == "audiomode" || key == "audiocapturemode") && parts[1] != "i" {
-			continue
+		switch key {
+		case "audiomode", "audiocapturemode", "gatewayusagemethod", "gatewaycredentialssource", "promptcredentialonce":
+			if parts[1] != "i" {
+				continue
+			}
 		}
 		vals[key] = value
 	}

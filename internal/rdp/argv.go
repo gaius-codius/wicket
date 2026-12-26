@@ -36,6 +36,16 @@ func BuildCheckedPlan(p config.Profile, checked config.CheckedShares) (Plan, err
 	if p.Domain != "" {
 		args = append(args, "/d:"+p.Domain)
 	}
+	if p.Gateway != "" {
+		// One argument: FreeRDP keeps only the last /gateway:. g: alone
+		// signs in with the session's account and always uses the gateway;
+		// it also resets the method, which so comes after it.
+		arg := "/gateway:g:" + p.GatewayAddress()
+		if p.GatewayDirectFirst {
+			arg += ",usage-method:detect"
+		}
+		args = append(args, arg)
+	}
 	if p.Admin {
 		args = append(args, "/admin")
 	}

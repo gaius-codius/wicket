@@ -34,6 +34,8 @@ const (
 	fieldPassword
 	fieldForget
 	fieldClient
+	fieldGateway
+	fieldGatewayUse
 	fieldAdmin
 	fieldCount
 )
@@ -147,6 +149,16 @@ var fieldSpecs = [fieldCount]fieldSpec{
 		key:   "client",
 		help:  "`←/→` to choose.",
 	},
+	fieldGateway: {
+		label: "gateway",
+		key:   "gateway",
+		help:  "A Remote Desktop Gateway. It gets this profile's user and password.",
+	},
+	fieldGatewayUse: {
+		label: "use gateway",
+		key:   "gateway_direct_first",
+		help:  "When needed tries the host directly first. `←/→` to choose.",
+	},
 	fieldAdmin: {
 		label: "admin session",
 		key:   "admin",
@@ -177,7 +189,7 @@ var formSections = []formSection{
 	{"DISPLAY", []int{fieldSize, fieldFullscreen, fieldMultimon, fieldDynamic, fieldScale}},
 	{"SHARING", []int{fieldClipboard, fieldPrinter, fieldSound, fieldMicrophone, fieldShareHome, fieldShareAdd}},
 	{"PASSWORD", []int{fieldPassword, fieldForget}},
-	{"ADVANCED", []int{fieldClient, fieldAdmin}},
+	{"ADVANCED", []int{fieldClient, fieldGateway, fieldGatewayUse, fieldAdmin}},
 }
 
 type formState struct {
@@ -377,6 +389,8 @@ func (f *formState) textValue(id int) *string {
 		}
 	case fieldSize:
 		return &f.p.Size
+	case fieldGateway:
+		return &f.p.Gateway
 	case fieldPassword:
 		return &f.password
 	}
@@ -556,7 +570,7 @@ func (f formState) textFocused() bool {
 		return true
 	}
 	switch f.field {
-	case fieldName, fieldHost, fieldUser, fieldDomain, fieldSize, fieldPassword:
+	case fieldName, fieldHost, fieldUser, fieldDomain, fieldSize, fieldPassword, fieldGateway:
 		return true
 	case fieldClient:
 		return f.clientCustom()
@@ -666,6 +680,8 @@ func (f *formState) prevChoice() {
 		f.p.Sound = prevChoice(soundChoices, f.p.Sound)
 	case fieldClient:
 		f.setClientChoice(f.clientAt - 1)
+	case fieldGatewayUse:
+		f.p.GatewayDirectFirst = prevChoice(gatewayChoices, f.p.GatewayDirectFirst)
 	case fieldPrinter:
 		f.setPrinterChoice(prevChoice(printerChoices, f.printerAt))
 	}
@@ -682,6 +698,8 @@ func (f *formState) nextChoice() {
 		f.p.Sound = nextChoice(soundChoices, f.p.Sound)
 	case fieldClient:
 		f.setClientChoice(f.clientAt + 1)
+	case fieldGatewayUse:
+		f.p.GatewayDirectFirst = nextChoice(gatewayChoices, f.p.GatewayDirectFirst)
 	case fieldPrinter:
 		f.setPrinterChoice(nextChoice(printerChoices, f.printerAt))
 	}
@@ -803,6 +821,8 @@ func (f formState) emptyHint(id int) string {
 		return "optional"
 	case fieldSize:
 		return "client default"
+	case fieldGateway:
+		return "none"
 	case fieldMultimon:
 		return "numbers, such as 0,1"
 	case fieldPrinter:
@@ -827,7 +847,7 @@ func (m *Model) toggleFormField(f *formState) {
 		}
 	case fieldClipboard:
 		f.p.Clipboard = !f.p.Clipboard
-	case fieldMultimon, fieldPrinter, fieldSound, fieldScale, fieldClient:
+	case fieldMultimon, fieldPrinter, fieldSound, fieldScale, fieldClient, fieldGatewayUse:
 		f.nextChoice()
 	case fieldMicrophone:
 		f.p.Microphone = !f.p.Microphone
@@ -868,7 +888,7 @@ func (m Model) saveForm() (tea.Model, tea.Cmd) {
 	// Trim before saving rather than after: SaveProfile trims its own copy,
 	// so the form was left holding " work " and selected a profile by a name
 	// that no longer existed.
-	trim(&f.p.Name, &f.p.Host, &f.p.User, &f.p.Domain, &f.p.Client, &f.p.Size, &f.p.Printer.Name)
+	trim(&f.p.Name, &f.p.Host, &f.p.User, &f.p.Domain, &f.p.Client, &f.p.Size, &f.p.Printer.Name, &f.p.Gateway)
 	if _, err := f.typedMonitors(); err != nil {
 		f.setError(err)
 		f.focus(fieldMultimon)

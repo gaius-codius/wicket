@@ -30,7 +30,7 @@ func setGateway(p *config.Profile, gateway string, directFirst bool) []config.Dr
 // and port: any other text may hold a password, as in https://user:pass@host.
 func gatewayLeftOff(gateway, reason string) config.DroppedShare {
 	setting := "gateway"
-	if config.ValidateGateway(gateway) == nil {
+	if gateway != "" && config.ValidateGateway(gateway) == nil {
 		setting += " " + strconv.Quote(gateway)
 	}
 	return config.DroppedShare{Setting: setting, Reason: reason}
@@ -45,11 +45,12 @@ func gatewayAccountLeftOff() config.DroppedShare {
 // and 3 is what an administrator set, which FreeRDP takes for never.
 func rdpGateway(p *config.Profile, vals map[string]string) []config.DroppedShare {
 	gateway := strings.TrimSpace(vals["gatewayhostname"])
-	if gateway == "" {
-		return nil
-	}
+	// Such a file need not name the gateway.
 	if strings.EqualFold(strings.TrimSpace(vals["resourceprovider"]), "arm") {
 		return []config.DroppedShare{gatewayLeftOff(gateway, gatewayAzureReason)}
+	}
+	if gateway == "" {
+		return nil
 	}
 	var out []config.DroppedShare
 	switch strings.TrimSpace(vals["gatewayusagemethod"]) {
@@ -84,11 +85,11 @@ func rdpGateway(p *config.Profile, vals map[string]string) []config.DroppedShare
 // use the session's.
 func remminaGateway(p *config.Profile, vals map[string]string) []config.DroppedShare {
 	gateway := strings.TrimSpace(vals["gateway_server"])
-	if gateway == "" {
-		return nil
-	}
 	if strings.EqualFold(strings.TrimSpace(vals["gwtransp"]), "arm") {
 		return []config.DroppedShare{gatewayLeftOff(gateway, gatewayAzureReason)}
+	}
+	if gateway == "" {
+		return nil
 	}
 	directFirst, _ := keyFileBool(vals["gateway_usage"])
 	out := setGateway(p, gateway, directFirst)

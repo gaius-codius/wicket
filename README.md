@@ -272,8 +272,9 @@ separate gateway account is not supported yet. The gateway is always used,
 unless `gateway_direct_first = true` tries the host directly first, which can
 take 15 seconds to give up. Leave `gateway` out for none. The form has both
 under ADVANCED. When a connection fails, FreeRDP does not say whether it was
-at the gateway or the host, so check both. A gateway that asks you to accept a
-message first needs `wicket connect` in a terminal, where FreeRDP can ask.
+at the gateway or the host, so check both. With `xfreerdp3`, a gateway that
+asks you to accept a message first needs `wicket connect` in a terminal, where
+FreeRDP can ask.
 
 `admin = true` asks a Windows server for its administrative session, once
 called the console session (`/admin` in FreeRDP). It is off unless set, and

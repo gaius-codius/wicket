@@ -50,9 +50,9 @@ func RDP(p config.Profile) (string, []Omission) {
 	line("administrative session", "i", flag(p.Admin))
 	switch {
 	case strings.HasPrefix(p.Gateway, "["):
-		// FreeRDP keeps the brackets as part of the name, and without them
-		// reads the address's last group as a port.
-		omitted = append(omitted, Omission{"gateway " + p.Gateway, "FreeRDP cannot read an IPv6 gateway from a file, so the file connects directly"})
+		// FreeRDP keeps the brackets as part of the name, and an address
+		// without them is ambiguous: it reads the last group as a port.
+		omitted = append(omitted, Omission{"gateway " + p.Gateway, "FreeRDP does not read a bracketed address from a file; the file connects directly"})
 	case p.Gateway != "":
 		method := "1" // always
 		if p.GatewayDirectFirst {

@@ -20,7 +20,7 @@ import (
 var profileKeyOrder = []string{
 	"id", "name", "host", "user", "domain", "client", "size",
 	"fullscreen", "dynamic_resolution", "scale",
-	"multimon", "clipboard", "share_home", "printer", "sound", "microphone", "admin", "shares",
+	"multimon", "monitors", "clipboard", "share_home", "printer", "sound", "microphone", "admin", "shares",
 }
 
 // render is the file a save writes. Where it can, it is the file as read
@@ -351,8 +351,7 @@ func blockEnd(stmts []stmt, h int) int {
 // patchProfile edits the profile whose header is stmts[h] from old to now:
 // a changed value is replaced where it stands, a removed key loses its line,
 // and a new key goes after the profile's last key. lost reports whether that
-// lost a comment inside the shares array, other than one beside a removed
-// share.
+// lost a comment inside a list, other than one beside a removed share.
 func patchProfile(src []byte, stmts []stmt, h int, old, now map[string]any, nl string) (edits []edit, lost bool, err error) {
 	from, to := ownSection(stmts, h)
 	find := func(key string) (int, bool) {
@@ -390,7 +389,7 @@ func patchProfile(src []byte, stmts []stmt, h int, old, now map[string]any, nl s
 		}
 		value := src[stmts[i].valStart:stmts[i].valEnd]
 		if !inNow {
-			if k == keyShares && losesComments(value) {
+			if k == keyShares && losesComments(value) || k == keyMonitors && hasComment(value) {
 				lost = true
 			}
 			edits = append(edits, edit{start: stmts[i].start, end: stmts[i].end})
@@ -446,17 +445,17 @@ func addKeys(src []byte, stmts []stmt, h int, old, now map[string]any, added []s
 }
 
 // replaceValue is what a save writes for a key that changes from old to now,
-// in place of src. lost reports whether it loses a comment inside the shares
-// array, other than one beside a removed share.
+// in place of src. lost reports whether it loses a comment inside a list,
+// other than one beside a removed share.
 func replaceValue(src []byte, key string, old, now any, nl string) (text string, lost bool, err error) {
 	if key == keyShares {
 		if text, lost, err := patchShares(src, old, now, nl); err == nil && writtenAs([]byte(text), now) {
 			return text, lost, nil
 		}
-		// The whole array is written anew, so that a patch that went wrong
-		// costs no more than that.
-		lost = hasComment(src)
 	}
+	// A list is written anew whole. For shares that is so that a patch that
+	// went wrong costs no more than that.
+	lost = (key == keyShares || key == keyMonitors) && hasComment(src)
 	if lit, ok := literalString(src, now); ok {
 		return lit, false, nil
 	}

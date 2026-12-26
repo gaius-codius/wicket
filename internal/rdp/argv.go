@@ -50,6 +50,10 @@ func BuildCheckedPlan(p config.Profile, checked config.CheckedShares) (Plan, err
 	}
 	if p.Multimon {
 		args = append(args, "/multimon")
+		// Never an empty "/monitors:", which FreeRDP refuses.
+		if len(p.Monitors) > 0 {
+			args = append(args, "/monitors:"+p.Monitors.String())
+		}
 	}
 	if p.DynamicResolution {
 		args = append(args, "+dynamic-resolution")

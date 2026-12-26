@@ -89,9 +89,9 @@ var fieldSpecs = [fieldCount]fieldSpec{
 		help:  "Start the session full screen. `space` switches.",
 	},
 	fieldMultimon: {
-		label: "all monitors",
-		key:   "multimon",
-		help:  "Full screen across every monitor. `space` switches.",
+		label: "monitors",
+		key:   "monitors",
+		help:  "All, or those you choose, are full screen. `←/→` to choose.",
 	},
 	fieldDynamic: {
 		label: "dynamic resolution",
@@ -220,6 +220,15 @@ type formState struct {
 	// the form opened. PATH is searched once, then, rather than per frame.
 	clientMissing string
 
+	// monitorsAt is the monitors row's current choice. On monitorsChosen the
+	// row is a text input, and monitorText is what is typed there. p.Monitors
+	// is what that says, or nil while it says no list a profile could hold;
+	// saveForm asks for one rather than save that as every monitor.
+	monitorsAt  monitorChoice
+	monitorText string
+	// monitorsFor is the client the numbers were loaded or last typed for.
+	monitorsFor string
+
 	// printerAt is the printer row's current choice. On printerNamed the row
 	// is a text input, whose name may still be empty; p.Printer then shares
 	// nothing, and saveForm asks for the name rather than save it as off.
@@ -259,6 +268,53 @@ func (f *formState) setClientChoice(at int) {
 	f.p.Client = f.clients[at]
 }
 
+// setMonitorChoice moves the monitors row to choice at. The numbers typed are
+// kept while another choice is shown, as the client row keeps its own.
+// Several monitors are full screen on each of them, so those choices turn
+// fullscreen on.
+func (f *formState) setMonitorChoice(at monitorChoice) {
+	f.monitorsAt = at
+	in := &f.inputs[fieldMultimon]
+	in.Blur()
+	f.p.Multimon = at != monitorsOne
+	if f.p.Multimon {
+		f.p.Fullscreen = true
+	}
+	f.p.Monitors, _ = f.typedMonitors()
+	if at == monitorsChosen && f.field == fieldMultimon {
+		in.Focus()
+		in.CursorEnd()
+	}
+	if f.errField == fieldMultimon {
+		f.clearError()
+	}
+}
+
+// typedMonitors is the list the monitors row holds: none but on
+// monitorsChosen, where having none is an error.
+func (f formState) typedMonitors() (config.Monitors, error) {
+	if f.monitorsAt != monitorsChosen {
+		return nil, nil
+	}
+	list, err := config.ParseMonitors(f.monitorText)
+	if err == nil && len(list) == 0 {
+		err = &config.FieldError{Field: fieldSpecs[fieldMultimon].key, Msg: "type the monitor numbers, or choose one or all"}
+	}
+	return list, err
+}
+
+// monitorsStale reports whether the row's numbers were given for a client
+// that numbers monitors in another way than the one now chosen.
+func (f formState) monitorsStale() bool {
+	return f.monitorsAt == monitorsChosen && f.monitorText != "" && !sameNumbering(f.monitorsFor, f.p.Client)
+}
+
+// sameNumbering reports whether clients a and b number monitors alike: the
+// same client, or one kind of FreeRDP client under two names.
+func sameNumbering(a, b string) bool {
+	return a == b || rdp.IsSDLClient(a) && rdp.IsSDLClient(b) || rdp.IsX11Client(a) && rdp.IsX11Client(b)
+}
+
 // setPrinterChoice moves the printer row to choice at. The name typed is
 // kept while another choice is shown, as the client row keeps its own.
 func (f *formState) setPrinterChoice(at printerChoice) {
@@ -288,6 +344,7 @@ func (f *formState) setPrinterChoice(at printerChoice) {
 func (f formState) leavesText(key string) bool {
 	switch {
 	case f.field == fieldClient && f.clientCustom() && len(f.clients) > 0,
+		f.field == fieldMultimon && f.monitorsAt == monitorsChosen,
 		f.field == fieldPrinter && f.printerAt == printerNamed:
 		return key == "left" && f.inputs[f.field].Position() == 0
 	}
@@ -309,6 +366,10 @@ func (f *formState) textValue(id int) *string {
 		// Only "custom…" is typed; the other choices are picked.
 		if f.clientCustom() {
 			return &f.p.Client
+		}
+	case fieldMultimon:
+		if f.monitorsAt == monitorsChosen {
+			return &f.monitorText
 		}
 	case fieldPrinter:
 		if f.printerAt == printerNamed {
@@ -406,6 +467,10 @@ func (f *formState) step(delta int, wrap bool) {
 
 // dirty reports whether anything differs from the profile as opened.
 func (f formState) dirty() bool {
+	// Numbers that make no list leave p as every monitor would.
+	if _, err := f.typedMonitors(); err != nil {
+		return true
+	}
 	return !reflect.DeepEqual(f.p, f.orig) || f.password != "" || f.forget
 }
 
@@ -449,6 +514,13 @@ func (m Model) openForm(oldName string, p config.Profile) (tea.Model, tea.Cmd) {
 			f.clientAt = len(f.clients)
 		}
 	}
+	f.monitorText, f.monitorsFor = p.Monitors.String(), p.Client
+	switch {
+	case len(p.Monitors) > 0:
+		f.monitorsAt = monitorsChosen
+	case p.Multimon:
+		f.monitorsAt = monitorsAll
+	}
 	switch {
 	case p.Printer.All:
 		f.printerAt = printerAll
@@ -460,6 +532,9 @@ func (m Model) openForm(oldName string, p config.Profile) (tea.Model, tea.Cmd) {
 		if id == fieldClient {
 			// The input exists whatever the choice, for "custom…".
 			v = &custom
+		}
+		if id == fieldMultimon {
+			v = &f.monitorText
 		}
 		if id == fieldPrinter {
 			v = &p.Printer.Name
@@ -485,6 +560,8 @@ func (f formState) textFocused() bool {
 		return true
 	case fieldClient:
 		return f.clientCustom()
+	case fieldMultimon:
+		return f.monitorsAt == monitorsChosen
 	case fieldPrinter:
 		return f.printerAt == printerNamed
 	default:
@@ -536,11 +613,7 @@ func (m Model) handleFormKey(msg tea.Msg, key string) (tea.Model, tea.Cmd) {
 		f.step(1, false)
 	default:
 		if f.leavesText(key) {
-			if f.field == fieldPrinter {
-				f.setPrinterChoice(prevChoice(printerChoices, f.printerAt))
-			} else {
-				f.setClientChoice(f.clientAt - 1)
-			}
+			f.prevChoice()
 			break
 		}
 		if f.textFocused() {
@@ -573,31 +646,45 @@ func (m Model) handleFormKey(msg tea.Msg, key string) (tea.Model, tea.Cmd) {
 				f.removeShare(i)
 			}
 		case "left", "h":
-			switch f.field {
-			case fieldScale:
-				f.p.Scale = prevChoice(scaleChoices, f.p.Scale)
-			case fieldSound:
-				f.p.Sound = prevChoice(soundChoices, f.p.Sound)
-			case fieldClient:
-				f.setClientChoice(f.clientAt - 1)
-			case fieldPrinter:
-				f.setPrinterChoice(prevChoice(printerChoices, f.printerAt))
-			}
+			f.prevChoice()
 		case "right", "l":
-			switch f.field {
-			case fieldScale:
-				f.p.Scale = nextChoice(scaleChoices, f.p.Scale)
-			case fieldSound:
-				f.p.Sound = nextChoice(soundChoices, f.p.Sound)
-			case fieldClient:
-				f.setClientChoice(f.clientAt + 1)
-			case fieldPrinter:
-				f.setPrinterChoice(nextChoice(printerChoices, f.printerAt))
-			}
+			f.nextChoice()
 		}
 	}
 	m.form = f
 	return m, nil
+}
+
+// prevChoice moves the focused row to its previous choice, if it has choices.
+func (f *formState) prevChoice() {
+	switch f.field {
+	case fieldMultimon:
+		f.setMonitorChoice(prevChoice(monitorChoices, f.monitorsAt))
+	case fieldScale:
+		f.p.Scale = prevChoice(scaleChoices, f.p.Scale)
+	case fieldSound:
+		f.p.Sound = prevChoice(soundChoices, f.p.Sound)
+	case fieldClient:
+		f.setClientChoice(f.clientAt - 1)
+	case fieldPrinter:
+		f.setPrinterChoice(prevChoice(printerChoices, f.printerAt))
+	}
+}
+
+// nextChoice moves the focused row to its next choice, if it has choices.
+func (f *formState) nextChoice() {
+	switch f.field {
+	case fieldMultimon:
+		f.setMonitorChoice(nextChoice(monitorChoices, f.monitorsAt))
+	case fieldScale:
+		f.p.Scale = nextChoice(scaleChoices, f.p.Scale)
+	case fieldSound:
+		f.p.Sound = nextChoice(soundChoices, f.p.Sound)
+	case fieldClient:
+		f.setClientChoice(f.clientAt + 1)
+	case fieldPrinter:
+		f.setPrinterChoice(nextChoice(printerChoices, f.printerAt))
+	}
 }
 
 // editText sends msg to the focused text input and copies the result back.
@@ -636,6 +723,10 @@ func (f *formState) editText(msg tea.Msg) {
 	v := f.textValue(id)
 	before := *v
 	*v = in.Value()
+	if id == fieldMultimon && *v != before {
+		f.p.Monitors, _ = f.typedMonitors()
+		f.monitorsFor = f.p.Client
+	}
 	if id == fieldPassword && before == "" && *v != "" {
 		f.forget = false
 	}
@@ -707,6 +798,8 @@ func (f formState) emptyHint(id int) string {
 		return "optional"
 	case fieldSize:
 		return "client default"
+	case fieldMultimon:
+		return "numbers, such as 0,1"
 	case fieldPrinter:
 		return "printer name"
 	case fieldPassword:
@@ -725,19 +818,12 @@ func (m *Model) toggleFormField(f *formState) {
 		// All monitors means full screen on each of them, so a window is
 		// one monitor.
 		if !f.p.Fullscreen {
-			f.p.Multimon = false
-		}
-	case fieldMultimon:
-		f.p.Multimon = !f.p.Multimon
-		if f.p.Multimon {
-			f.p.Fullscreen = true
+			f.setMonitorChoice(monitorsOne)
 		}
 	case fieldClipboard:
 		f.p.Clipboard = !f.p.Clipboard
-	case fieldPrinter:
-		f.setPrinterChoice(nextChoice(printerChoices, f.printerAt))
-	case fieldSound:
-		f.p.Sound = nextChoice(soundChoices, f.p.Sound)
+	case fieldMultimon, fieldPrinter, fieldSound, fieldScale, fieldClient:
+		f.nextChoice()
 	case fieldMicrophone:
 		f.p.Microphone = !f.p.Microphone
 	case fieldShareHome:
@@ -746,10 +832,6 @@ func (m *Model) toggleFormField(f *formState) {
 		f.addShare()
 	case fieldDynamic:
 		f.p.DynamicResolution = !f.p.DynamicResolution
-	case fieldScale:
-		f.p.Scale = nextChoice(scaleChoices, f.p.Scale)
-	case fieldClient:
-		f.setClientChoice(f.clientAt + 1)
 	case fieldAdmin:
 		f.p.Admin = !f.p.Admin
 	case fieldForget:
@@ -782,6 +864,12 @@ func (m Model) saveForm() (tea.Model, tea.Cmd) {
 	// so the form was left holding " work " and selected a profile by a name
 	// that no longer existed.
 	trim(&f.p.Name, &f.p.Host, &f.p.User, &f.p.Domain, &f.p.Client, &f.p.Size, &f.p.Printer.Name)
+	if _, err := f.typedMonitors(); err != nil {
+		f.setError(err)
+		f.focus(fieldMultimon)
+		m.form = f
+		return m, nil
+	}
 	if f.printerAt == printerNamed && f.p.Printer.Name == "" {
 		f.err, f.errField = "type the printer's name, or choose off or all", fieldPrinter
 		f.focus(fieldPrinter)

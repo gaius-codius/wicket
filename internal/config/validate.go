@@ -58,6 +58,9 @@ func ValidateProfile(p Profile) error {
 	if err := validateScale(p.Scale); err != nil {
 		return err
 	}
+	if err := validateMonitors(p.Monitors); err != nil {
+		return err
+	}
 	if err := validatePrinter(p.Printer); err != nil {
 		return err
 	}

@@ -17,6 +17,7 @@ const (
 	keyGeneral  = "general"
 	keyProfiles = "profiles"
 	keyShares   = "shares"
+	keyMonitors = "monitors"
 )
 
 var secretKeyNames = map[string]struct{}{
@@ -41,7 +42,7 @@ type document struct {
 	origIdx      []int
 
 	// lostComments is set by a patch that could not keep a comment inside a
-	// shares array, other than one beside a removed share.
+	// list it changed, other than one beside a removed share.
 	lostComments bool
 }
 
@@ -209,6 +210,9 @@ func profileFromTable(m map[string]any) (Profile, error) {
 	if err := assignBool(m, "multimon", &p.Multimon); err != nil {
 		return Profile{}, err
 	}
+	if err := assignMonitors(m, &p.Monitors); err != nil {
+		return Profile{}, err
+	}
 	if err := assignBool(m, "clipboard", &p.Clipboard); err != nil {
 		return Profile{}, err
 	}
@@ -230,8 +234,12 @@ func profileFromTable(m map[string]any) (Profile, error) {
 	if err := assignShares(m, &p); err != nil {
 		return Profile{}, err
 	}
-	// Multimon is full screen across every monitor, so a hand-edited one
-	// without fullscreen loads with it, and the form shows what will run.
+	// A list of monitors is of no use without multimon, and that is full
+	// screen, so a hand-edited one without the others loads with them, and
+	// the form shows what will run.
+	if len(p.Monitors) > 0 {
+		p.Multimon = true
+	}
 	if p.Multimon {
 		p.Fullscreen = true
 	}
@@ -455,6 +463,12 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 		} else {
 			out[key] = v.val
 		}
+	}
+	if len(p.Monitors) > 0 {
+		out[keyMonitors] = []int(p.Monitors)
+	} else if was, ok := decodedList(table[keyMonitors]).([]any); !ok || len(was) > 0 {
+		// An empty list someone wrote stays, as it does for shares.
+		delete(out, keyMonitors)
 	}
 	if v := p.Printer.tomlValue(); v != nil {
 		out["printer"] = v

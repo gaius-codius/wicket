@@ -562,7 +562,7 @@ func TestForm_TabFollowsTheSections(t *testing.T) {
 	at := -1
 	for _, s := range []string{
 		"CONNECTION", "name:", "host:", "user:", "domain:", "DISPLAY", "size:",
-		"fullscreen:", "all monitors:", "dynamic resolution:", "scale:", "SHARING", "clipboard:",
+		"fullscreen:", "monitors:", "dynamic resolution:", "scale:", "SHARING", "clipboard:",
 		"printer:", "sound:", "microphone:", "home folder:", "add folder:", "PASSWORD", "  password:", "forget password:",
 		"ADVANCED", "client:", "admin session:",
 	} {
@@ -707,9 +707,9 @@ func TestForm_NewProfileSharingDefaults(t *testing.T) {
 	}
 }
 
-// All monitors means full screen on each, so the two rows move together:
-// all monitors on turns fullscreen on, and fullscreen off turns all
-// monitors off. The other rows switch alone.
+// Several monitors are full screen on each, so the two rows move together:
+// all monitors turns fullscreen on, and fullscreen off goes back to one. The
+// other rows switch alone.
 func TestForm_MultimonAndFullscreenMoveTogether(t *testing.T) {
 	h := newHarness(t, fixtureTOML("work", "h", "u"), nil)
 	h.m = press(h.m, "e")
@@ -718,7 +718,7 @@ func TestForm_MultimonAndFullscreenMoveTogether(t *testing.T) {
 	if !h.m.form.p.Multimon || !h.m.form.p.Fullscreen {
 		t.Fatalf("multimon on: multimon %v fullscreen %v", h.m.form.p.Multimon, h.m.form.p.Fullscreen)
 	}
-	h.m = press(h.m, "space")
+	h.m = press(h.m, "left")
 	if h.m.form.p.Multimon || !h.m.form.p.Fullscreen {
 		t.Fatalf("multimon off: multimon %v fullscreen %v", h.m.form.p.Multimon, h.m.form.p.Fullscreen)
 	}

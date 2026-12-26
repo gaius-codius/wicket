@@ -58,6 +58,40 @@ func TestBuildPlan_Goldens(t *testing.T) {
 				Multimon: true, Clipboard: false, ShareHome: true,
 			},
 		},
+		// Chosen monitors, one and several. The order is kept: the first is
+		// the remote primary.
+		{
+			file: "sdl-freerdp3-monitor-one.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "sdl-freerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true,
+				Fullscreen: true, Multimon: true, Monitors: config.Monitors{3},
+			},
+		},
+		{
+			file: "sdl-freerdp3-monitors.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "sdl-freerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true,
+				Fullscreen: true, Multimon: true, Monitors: config.Monitors{4, 3},
+			},
+		},
+		{
+			file: "xfreerdp3-monitor-one.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "xfreerdp3",
+				Scale: 100, Clipboard: true,
+				Fullscreen: true, Multimon: true, Monitors: config.Monitors{0},
+			},
+		},
+		{
+			file: "xfreerdp3-monitors.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "xfreerdp3",
+				Scale: 100, Clipboard: true,
+				Fullscreen: true, Multimon: true, Monitors: config.Monitors{1, 0},
+			},
+		},
 		// Both clients take /admin.
 		{
 			file: "sdl-freerdp3-admin.argv",

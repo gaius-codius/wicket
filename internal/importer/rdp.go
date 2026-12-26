@@ -57,6 +57,7 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 	if err != nil {
 		return config.Import{}, Skip{}, err
 	}
+	var refused []config.DroppedShare
 	p := config.DefaultProfile()
 	p.Name = name
 	p.Host = withPort(strings.TrimSpace(vals["full address"]), vals["server port"])
@@ -78,6 +79,11 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 		p.Multimon = true
 		p.Fullscreen = true
 	}
+	// Its numbers are those of the Windows machine the file is from, and
+	// count for nothing there without use multimon.
+	if p.Multimon && strings.TrimSpace(vals["selectedmonitors"]) != "" {
+		refused = append(refused, config.DroppedShare{Setting: "monitors", Reason: selectedMonitorsReason})
+	}
 	w := strings.TrimSpace(vals["desktopwidth"])
 	h := strings.TrimSpace(vals["desktopheight"])
 	if w != "" && h != "" {
@@ -95,8 +101,9 @@ func ParseRDP(data []byte, name string) (config.Import, Skip, error) {
 	if on, ok := rdpFlag(vals["redirectprinters"]); ok {
 		p.Printer.All = on
 	}
-	var refused []config.DroppedShare
-	p.Shares, refused = rdpDrives(vals["drivestoredirect"])
+	var folders []config.DroppedShare
+	p.Shares, folders = rdpDrives(vals["drivestoredirect"])
+	refused = append(refused, folders...)
 	var said bool
 	if p.Sound, said = rdpSound(vals["audiomode"]); !said {
 		refused = append(refused, config.DroppedShare{Setting: "sound", Reason: noAudioModeReason})
@@ -124,6 +131,10 @@ func rdpFlag(v string) (on, ok bool) {
 	}
 	return n != 0, true
 }
+
+// selectedMonitorsReason is why an import uses every monitor rather than the
+// ones a file selects.
+const selectedMonitorsReason = "the file's monitor numbers are not this computer's, so all are used; choose in wicket"
 
 // noAudioModeReason is why an import leaves the sound off when a file does
 // not say. Windows Remote Desktop would play it here.

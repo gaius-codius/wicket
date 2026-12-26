@@ -59,6 +59,13 @@ type Profile struct {
 	Sound Sound
 	// Microphone lets the remote machine record from the local microphone.
 	Microphone bool
+	// Gateway is the Remote Desktop Gateway the session goes through, as
+	// host or host:port, signed in to with the session's own account. Empty
+	// means none.
+	Gateway string
+	// GatewayDirectFirst tries the host directly, and uses Gateway only when
+	// that fails.
+	GatewayDirectFirst bool
 	// Admin asks a Windows server for its administrative session, once
 	// called the console session.
 	Admin bool

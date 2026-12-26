@@ -254,6 +254,31 @@ func TestRDP_ChosenMonitorsAreLeftOut(t *testing.T) {
 	}
 }
 
+// The gateway goes with how it is used, and comes back the same.
+func TestRDP_Gateway(t *testing.T) {
+	t.Parallel()
+	for _, directFirst := range []bool{false, true} {
+		for _, gateway := range []string{"gw.example.com:8443", "[2001:db8::1]:443"} {
+			p := minimalProfile()
+			p.Gateway, p.GatewayDirectFirst = gateway, directFirst
+			text, omitted := RDP(p)
+			if len(omitted) != 0 || !strings.Contains(text, "promptcredentialonce:i:1\n") {
+				t.Fatalf("omitted %v, text:\n%s", omitted, text)
+			}
+			got, _, err := importer.ParseRDP(Encode(text), p.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Gateway != gateway || got.GatewayDirectFirst != directFirst || len(got.Refused) != 0 {
+				t.Fatalf("came back as %q, direct first %v, refused %v", got.Gateway, got.GatewayDirectFirst, got.Refused)
+			}
+		}
+	}
+	if text, _ := RDP(minimalProfile()); strings.Contains(text, "gateway") {
+		t.Fatalf("no gateway, text:\n%s", text)
+	}
+}
+
 func TestEncode_UTF16LEWithCRLF(t *testing.T) {
 	t.Parallel()
 	text := "full address:s:h\nusername:s:Zoë\n"

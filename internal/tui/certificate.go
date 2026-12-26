@@ -24,7 +24,7 @@ import (
 // certificateAction and certificateWhy are the retry overlay's hint after a
 // FreeRDP client's TLS connection failed.
 const (
-	certificateAction = "Press c to retry in the terminal, where FreeRDP shows the server's certificate and asks before trusting it."
+	certificateAction = "Press c to retry in the terminal, where FreeRDP shows the certificate and asks before trusting it."
 	certificateWhy    = "The certificate may be new, or changed since it was trusted: FreeRDP refuses one it cannot ask about."
 )
 

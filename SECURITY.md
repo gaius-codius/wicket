@@ -21,7 +21,7 @@ The latest release. There are no backports to earlier tags.
   (Secret Service on Linux, Keychain on macOS), keyed by `service=wicket`, the
   config path and a stable per-profile `profile_id` UUID (not the display
   name). A config file that already contains
-  a key named `password`, `pass`, `secret` or `passwd` has it stripped on load,
+  a key named `password`, `pass`, `secret`, `passwd` or `gateway_password` has it stripped on load,
   reported as a warning, and never written back.
 - **Passwords never reach the process table.** The FreeRDP child's command
   line is `/args-from:fd:3` alone. Its arguments, the password last as `/p:`,
@@ -31,6 +31,11 @@ The latest release. There are no backports to earlier tags.
   line break, which would reach FreeRDP as an extra argument. `/cert:ignore`
   is refused as well: certificate trust is FreeRDP's decision to present, not
   Wicket's to suppress.
+- **A gateway is one you name.** A profile's Remote Desktop Gateway is sent
+  the session's user and password, as FreeRDP does by default. The gateway's
+  name is held to host names and addresses, so nothing in it can add to
+  FreeRDP's gateway option or turn the gateway off. An import that brings a
+  gateway names it in its summary.
 - **Certificate trust stays with FreeRDP.** Wicket never reads or writes
   FreeRDP's certificate store. When FreeRDP has a server certificate it has not
   been told to trust, new or changed, it shows it and asks: the SDL client in a

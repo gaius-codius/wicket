@@ -200,6 +200,7 @@ func TestParseRDP_Drives(t *testing.T) {
 		t.Fatalf("shares %+v, want %+v", p.Shares, want)
 	}
 	wantRefused := []config.DroppedShare{
+		{Setting: `gateway "gw.example"`, Reason: gatewayNoUsageReason},
 		{Path: "*", Reason: refusedAllDrive},
 		{Path: "DynamicDrives", Reason: refusedAllDrive},
 		{Path: "%", Reason: refusedHome},

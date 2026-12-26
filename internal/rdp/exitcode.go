@@ -248,6 +248,30 @@ func (o Outcome) MaybeCertificate() bool {
 	return ok && o.ExitCode == exitTLSConnectFailed && IsX11Client(o.Client)
 }
 
+// exitAccessDenied is ERRCONNECT_ACCESS_DENIED, how a gateway's refusal of
+// the account ends.
+const exitAccessDenied = 155
+
+// MaybeGateway reports whether the session may have ended at a Remote Desktop
+// Gateway, for a profile that has one. FreeRDP ends the same way when it is
+// the host that cannot be found or reached, or that refuses.
+func (o Outcome) MaybeGateway() bool {
+	if _, ok := o.meaning(); !ok {
+		return false
+	}
+	switch o.ExitCode {
+	case 131, 133, 137, 139, 140, 141, 142, exitTLSConnectFailed, 147, exitAccessDenied:
+		return true
+	}
+	return false
+}
+
+// GatewayRefused reports whether a gateway may have refused the account, and
+// so whether the password may be to blame, for a profile that has one.
+func (o Outcome) GatewayRefused() bool {
+	return o.MaybeGateway() && o.ExitCode == exitAccessDenied
+}
+
 // meaning looks up o's exit code, when the client is FreeRDP's and the code
 // one it documents.
 func (o Outcome) meaning() (exitMeaning, bool) {

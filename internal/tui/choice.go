@@ -55,6 +55,13 @@ var printerChoices = []choice[printerChoice]{
 	{printerNamed, "named…"},
 }
 
+// gatewayChoices are when a session uses its gateway. The value is
+// config.Profile.GatewayDirectFirst.
+var gatewayChoices = []choice[bool]{
+	{false, "always"},
+	{true, "when needed"},
+}
+
 // soundChoices are where a session's sound can play.
 var soundChoices = []choice[config.Sound]{
 	{config.SoundOff, "off"},

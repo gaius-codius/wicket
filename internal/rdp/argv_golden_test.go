@@ -92,6 +92,23 @@ func TestBuildPlan_Goldens(t *testing.T) {
 				Fullscreen: true, Multimon: true, Monitors: config.Monitors{1, 0},
 			},
 		},
+		// A gateway, signed in to with the session's account.
+		{
+			file: "sdl-freerdp3-gateway.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Domain: "CORP", Client: "sdl-freerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true,
+				Gateway: "gw.example.com:8443", Admin: true,
+			},
+		},
+		{
+			file: "xfreerdp3-gateway-direct-first.argv",
+			p: config.Profile{
+				Name: "work", Host: "h", User: "u", Client: "xfreerdp3",
+				DynamicResolution: true, Scale: 100, Clipboard: true,
+				Gateway: "gw.example.com", GatewayDirectFirst: true,
+			},
+		},
 		// Both clients take /admin.
 		{
 			file: "sdl-freerdp3-admin.argv",

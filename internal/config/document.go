@@ -25,6 +25,8 @@ var secretKeyNames = map[string]struct{}{
 	"pass":     {},
 	"secret":   {},
 	"passwd":   {},
+	// Not a key Wicket has, but one a hand might add beside gateway.
+	"gateway_password": {},
 }
 
 type document struct {
@@ -228,6 +230,12 @@ func profileFromTable(m map[string]any) (Profile, error) {
 	if err := assignBool(m, "microphone", &p.Microphone); err != nil {
 		return Profile{}, err
 	}
+	if err := assignString(m, keyGateway, &p.Gateway, true); err != nil {
+		return Profile{}, err
+	}
+	if err := assignBool(m, "gateway_direct_first", &p.GatewayDirectFirst); err != nil {
+		return Profile{}, err
+	}
 	if err := assignBool(m, "admin", &p.Admin); err != nil {
 		return Profile{}, err
 	}
@@ -420,7 +428,7 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 	// Optional keys left empty are left out, rather than written as
 	// `size = ""`: an empty value means the same as no key, and a hand-edited
 	// file reads better without them. Unknown keys are still kept.
-	for key, v := range map[string]string{"domain": p.Domain, "size": p.Size} {
+	for key, v := range map[string]string{"domain": p.Domain, "size": p.Size, keyGateway: p.Gateway} {
 		if v == "" {
 			delete(out, key)
 		} else {
@@ -454,6 +462,8 @@ func applyProfile(table map[string]any, p Profile) map[string]any {
 		"share_home": {p.ShareHome, false},
 		"microphone": {p.Microphone, false},
 		"admin":      {p.Admin, false},
+
+		"gateway_direct_first": {p.GatewayDirectFirst, false},
 	} {
 		if v.val == v.def {
 			delete(out, key)

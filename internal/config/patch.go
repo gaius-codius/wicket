@@ -20,7 +20,7 @@ import (
 var profileKeyOrder = []string{
 	"id", "name", "host", "user", "domain", "client", "size",
 	"fullscreen", "dynamic_resolution", "scale",
-	"multimon", "monitors", "clipboard", "share_home", "printer", "sound", "microphone", "admin", "shares",
+	"multimon", "monitors", "clipboard", "share_home", "printer", "sound", "microphone", "gateway", "gateway_direct_first", "admin", "shares",
 }
 
 // render is the file a save writes. Where it can, it is the file as read

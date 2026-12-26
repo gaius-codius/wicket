@@ -118,10 +118,11 @@ files into wicket profiles; `wicket export rdp` writes them back out (see
 below). There is no sync.
 A turned-off clipboard, all monitors (`use multimon`; a file that selects some
 of them imports with all, since its numbers are another computer's, and the
-summary says so), the admin session
-(`administrative session` or the older `connect to console`, and `console` in
-Remmina), shared printers (`redirectprinters`, and `shareprinter` in Remmina),
-sound (`audiomode`, and `sound` in Remmina), the microphone
+summary says so), a Remote Desktop Gateway (`gatewayhostname`, when
+`gatewayusagemethod` is 1 or 2, and `gateway_server` in Remmina), the admin
+session (`administrative session` or the older `connect to console`, and
+`console` in Remmina), shared printers (`redirectprinters`, and `shareprinter`
+in Remmina), sound (`audiomode`, and `sound` in Remmina), the microphone
 (`audiocapturemode`, and `microphone` in Remmina) and shared folders come
 across. An `.rdp` file with no `audiomode` imports with the sound off, though
 Windows Remote Desktop would play it here. Remmina 1.4.12 and later also turn
@@ -136,7 +137,9 @@ with a link in it that leads to one of those; turn on `share_home` yourself if
 you want home shared. Nor does a relative path, or a folder a config could not
 hold, such as a path with a comma or a control character in it, or a second
 folder shared under the same name. The summary names each folder left out and
-why.
+why. A gateway that a file turns off is left out, and so is one that signs in
+through a browser. A file that asks for a separate gateway account imports
+with the session's account instead. The summary says so in each case.
 Passwords are never imported; you enter them on first connect. A file with
 no username imports with none, and the TUI asks for one when you connect;
 `wicket connect` refuses it until one is set. Use
@@ -147,17 +150,18 @@ found but none was imported.
 `wicket export rdp PROFILE...` (or `--all`) writes each profile to an `.rdp`
 file that Windows Remote Desktop and FreeRDP open, named after the profile
 with anything unsafe in a file name turned into `_`. It carries the host,
-user, domain, the admin session, size, full screen, all monitors, the
-clipboard, whether all printers are shared, the sound, the microphone, and the
-shared folders, with `~` written out in full since FreeRDP does not expand it,
-and imports back into wicket as the same profile, named after the file, with
-the client the import picks. Passwords, the keyring and the profile's id are
-never written, and the files are readable only by you. Settings an `.rdp` file
-can't carry, such as `share_home`, chosen monitors (the file uses all), a printer shared by name, a size in
-percent, the scale or a folder with `;`, `(` or `)` in its path, are named as
-left out, and so is a folder that connect would refuse to share, such as one
-that holds home. Windows Remote Desktop opens the file but cannot use the
-shared folders, which are paths on this machine.
+user, domain, the gateway, the admin session, size, full screen, all monitors,
+the clipboard, whether all printers are shared, the sound, the microphone, and
+the shared folders, with `~` written out in full since FreeRDP does not expand
+it, and imports back into wicket as the same profile, named after the file,
+with the client the import picks. Passwords, the keyring and the profile's id
+are never written, and the files are readable only by you. Settings an `.rdp`
+file can't carry, such as `share_home`, chosen monitors (the file uses all), a
+printer shared by name, a size in percent, the scale or a folder with `;`, `(`
+or `)` in its path, are named as left out, and so is a folder that connect
+would refuse to share, such as one that holds home. Windows Remote Desktop
+opens the file but cannot use the shared folders, which are paths on this
+machine.
 Files go in the current folder, or `--out DIR`. An existing file is kept
 unless you give `--force`; export exits 1 when a profile was not written.
 
@@ -179,10 +183,10 @@ folder, the TUI says so. A
 file laid out in a way Wicket cannot edit in place, such as profiles written
 as an inline array, is rewritten in full instead, and the TUI says so.
 
-Keys named `password`, `pass`, `secret`, or `passwd` are ignored when the
-file is loaded, with a warning, and the next save removes them from the file
-along with their line. A password in a comment is left alone, so do not keep
-one there either.
+Keys named `password`, `pass`, `secret`, `passwd` or `gateway_password` are
+ignored when the file is loaded, with a warning, and the next save removes
+them from the file along with their line. A password in a comment is left
+alone, so do not keep one there either.
 
 Sharing is per profile, set in the form or by hand:
 
@@ -259,6 +263,15 @@ enter but not list. It reads them once for each save or connect, and the
 TUI keeps drawing while it does; `esc` stops waiting on a slow or network
 share. A link made after the check, while Wicket asks for a
 password or during the session, is not seen until the next connect.
+
+`gateway = "gw.example.com"` goes through a Remote Desktop Gateway
+(`/gateway` in FreeRDP), with a `:port` if it is not 443. Wicket signs in to it
+with the profile's own user and password, so name only a gateway you trust
+with them; a separate gateway account is not supported yet. The gateway is
+always used, unless `gateway_direct_first = true` tries the host directly
+first, which can take 15 seconds to give up. Leave `gateway` out for none. The
+form has both under ADVANCED. When a connection fails, FreeRDP does not say
+whether it was at the gateway or the host, so check both.
 
 `admin = true` asks a Windows server for its administrative session, once
 called the console session (`/admin` in FreeRDP). It is off unless set, and

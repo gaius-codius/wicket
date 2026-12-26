@@ -379,7 +379,7 @@ func (m Model) retryBlocks(lo layout) (msg, fullscreen, detail, why, note, hint 
 		// below it matters more than its tail.
 		note = block(truncate("client: "+m.retry.note, max(lo.Inner-2, 1)))
 	}
-	if m.retry.class != rdp.ClassStartError && m.retry.outcome.MaybeCredentials() {
+	if m.retry.class != rdp.ClassStartError && (m.retry.outcome.MaybeCredentials() || m.retry.profile.Gateway != "" && m.retry.outcome.GatewayRefused()) {
 		hint = block(retryHint)
 	}
 	return msg, fullscreen, detail, why, note, hint

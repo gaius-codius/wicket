@@ -11,7 +11,14 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-if mise exec -- lefthook dump 2>/dev/null | grep -q 'scripts/lint-packages\.sh'; then
+# Read the whole dump before searching it. Piped into grep -q, which exits at
+# its first match, lefthook could be killed by SIGPIPE while still writing,
+# and pipefail then failed the check with the hooks installed.
+if ! dump="$(mise exec -- lefthook dump)"; then
+  echo "lefthook dump failed, so the shared Go hooks could not be checked." >&2
+  exit 1
+fi
+if [[ $dump == *scripts/lint-packages.sh* ]]; then
   exit 0
 fi
 cat >&2 <<'MSG'

@@ -36,7 +36,7 @@ const (
 // The dump goes on for longer than a pipe holds after the line the check
 // looks for, so a reader that stops at the match kills it with SIGPIPE.
 func TestSharedHooksCheckReadsWholeDump(t *testing.T) {
-	out, err := runHooksCheck(t, dumpSharedJob+"head -c 1000000 /dev/zero | tr '\\0' 'x' || exit 1\n")
+	out, err := runHooksCheck(t, dumpSharedJob+"yes x | head -c 1000000 || exit 1\n")
 	if err != nil {
 		t.Errorf("check failed with the shared hooks loaded: %v\n%s", err, out)
 	}

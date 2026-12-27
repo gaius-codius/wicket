@@ -159,40 +159,48 @@ func TestForm_LongValueStaysOnItsRow(t *testing.T) {
 // text input draws one cell more than the width it is given.
 func TestForm_RowsNeverWrap(t *testing.T) {
 	cfg := fixtureTOML("work", "host.invalid", "user")
-	for _, key := range []string{"n", "e"} {
-		// One form, resized, rather than one harness per size: the sweep
-		// is large and the config on disk plays no part in it.
-		opened := sized(t, cfg, 80, 24, key)
-		// Past panelNormal the form's panel stops growing, so every wider
-		// window draws the same form; the wide layout and the sweep's
-		// widest size stand in for the rest.
-		widths := append([]int{widthWide, 130}, span(widthTiny, panelNormal, breakpoints...)...)
-		for _, w := range widths {
-			for _, h := range span(heightTiny, 30) {
-				nm, _ := opened.Update(teaWin(w, h))
-				m := nm.(Model)
-				for _, id := range m.form.fields() {
-					m = focusField(t, m, id)
-					lo := m.panelLayout()
-					m.fitChrome(&lo)
-					body := strings.Split(m.viewForm(lo), "\n")
-					if len(body) > max(lo.Budget, 1) {
-						t.Fatalf("%dx%d %q, %s focused: %d lines for a %d-line budget:\n%s",
-							w, h, key, fieldSpecs[id].label, len(body), lo.Budget, stripANSI(m.render()))
-					}
-					for i, ln := range body {
-						if got := lipgloss.Width(ln); got > lo.Inner {
-							t.Fatalf("%dx%d %q: line %d is %d cells in a %d-cell panel:\n%s",
-								w, h, key, i, got, lo.Inner, stripANSI(m.render()))
+	// Past panelNormal the form's panel stops growing, so every wider window
+	// draws the same form; the wide layout and the sweep's widest size stand
+	// in for the rest.
+	widths := append([]int{widthWide, 130}, span(widthTiny, panelNormal, breakpoints...)...)
+	// The widths run four at a time, as in the overflow sweep above.
+	sem := make(chan struct{}, 4)
+	for _, w := range widths {
+		t.Run(fmt.Sprint(w), func(t *testing.T) {
+			t.Parallel()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			for _, key := range []string{"n", "e"} {
+				// One form for every height, resized, rather than one harness
+				// per size: the sweep is large and the config on disk plays no
+				// part in it.
+				opened := sized(t, cfg, 80, 24, key)
+				for _, h := range span(heightTiny, 30) {
+					nm, _ := opened.Update(teaWin(w, h))
+					m := nm.(Model)
+					for _, id := range m.form.fields() {
+						m = focusField(t, m, id)
+						lo := m.panelLayout()
+						m.fitChrome(&lo)
+						body := strings.Split(m.viewForm(lo), "\n")
+						if len(body) > max(lo.Budget, 1) {
+							t.Fatalf("%dx%d %q, %s focused: %d lines for a %d-line budget:\n%s",
+								w, h, key, fieldSpecs[id].label, len(body), lo.Budget, stripANSI(m.render()))
 						}
-					}
-					if !focusedRowShown(body, id, lo.Inner) {
-						t.Fatalf("%dx%d %q: focused field %q is not on screen:\n%s",
-							w, h, key, fieldSpecs[id].label, stripANSI(m.render()))
+						for i, ln := range body {
+							if got := lipgloss.Width(ln); got > lo.Inner {
+								t.Fatalf("%dx%d %q: line %d is %d cells in a %d-cell panel:\n%s",
+									w, h, key, i, got, lo.Inner, stripANSI(m.render()))
+							}
+						}
+						if !focusedRowShown(body, id, lo.Inner) {
+							t.Fatalf("%dx%d %q: focused field %q is not on screen:\n%s",
+								w, h, key, fieldSpecs[id].label, stripANSI(m.render()))
+						}
 					}
 				}
 			}
-		}
+		})
 	}
 }
 

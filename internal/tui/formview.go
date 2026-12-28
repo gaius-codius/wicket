@@ -347,7 +347,7 @@ const (
 )
 
 // monitorsHelp is the help for the monitors row on "chosen…".
-func (f formState) monitorsHelp() string {
+func (f *formState) monitorsHelp() string {
 	list := "`" + cmp.Or(f.p.Client, "the client") + " /list:monitor`"
 	if f.monitorsStale() {
 		return "These were for " + cmp.Or(f.monitorsFor, "another client") + ". See " + list + "."

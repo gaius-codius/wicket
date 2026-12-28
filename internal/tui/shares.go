@@ -23,7 +23,7 @@ func shareIndex(id int) (int, bool) {
 	return 0, false
 }
 
-func (f formState) label(id int) string {
+func (f *formState) label(id int) string {
 	if i, ok := shareIndex(id); ok {
 		if i < len(f.p.Shares) && f.p.Shares[i].Name != "" {
 			return f.p.Shares[i].Name
@@ -36,7 +36,7 @@ func (f formState) label(id int) string {
 	return ""
 }
 
-func (f formState) help(id int) string {
+func (f *formState) help(id int) string {
 	if _, ok := shareIndex(id); ok {
 		if f.shareEdit >= 0 {
 			if f.sharePart == "name" {
@@ -143,7 +143,7 @@ func (f *formState) removeShare(i int) {
 	f.focus(shareRow(i))
 }
 
-func (f formState) shareValue(i int) string {
+func (f *formState) shareValue(i int) string {
 	if i < 0 || i >= len(f.p.Shares) {
 		return ""
 	}

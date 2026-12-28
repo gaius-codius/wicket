@@ -254,8 +254,12 @@ type formState struct {
 	shareInput textinput.Model
 }
 
+// The methods that only read the form take a pointer too: it holds a text
+// input per field, about 170 KB, and copying it for each call was most of the
+// cost of drawing the form.
+
 // clientCustom reports whether the client row is the free-text input.
-func (f formState) clientCustom() bool { return f.clientAt >= len(f.clients) }
+func (f *formState) clientCustom() bool { return f.clientAt >= len(f.clients) }
 
 // setClientChoice moves the client row to choice at, wrapping, and takes
 // the value that choice stands for. The custom text is kept while another
@@ -304,7 +308,7 @@ func (f *formState) setMonitorChoice(at monitorChoice) {
 
 // typedMonitors is the list the monitors row holds: none but on
 // monitorsChosen, where having none is an error.
-func (f formState) typedMonitors() (config.Monitors, error) {
+func (f *formState) typedMonitors() (config.Monitors, error) {
 	if f.monitorsAt != monitorsChosen {
 		return nil, nil
 	}
@@ -317,7 +321,7 @@ func (f formState) typedMonitors() (config.Monitors, error) {
 
 // monitorsStale reports whether the row's numbers were given for a client
 // that numbers monitors in another way than the one now chosen.
-func (f formState) monitorsStale() bool {
+func (f *formState) monitorsStale() bool {
 	return f.monitorsAt == monitorsChosen && f.monitorText != "" && !sameNumbering(f.monitorsFor, f.p.Client)
 }
 
@@ -353,7 +357,7 @@ func (f *formState) setPrinterChoice(at printerChoice) {
 // leavesText reports whether key takes a row that is both choices and a text
 // input back to its choices: ← with the cursor already at the start, where it
 // would otherwise do nothing. Everywhere else ← moves in the text.
-func (f formState) leavesText(key string) bool {
+func (f *formState) leavesText(key string) bool {
 	switch {
 	case f.field == fieldClient && f.clientCustom() && len(f.clients) > 0,
 		f.field == fieldMultimon && f.monitorsAt == monitorsChosen,
@@ -401,7 +405,7 @@ func (f *formState) textValue(id int) *string {
 // "forget password" only appears on an edit: a profile being added has no
 // stored password to delete, so the row would be inert and would still mark
 // the form dirty.
-func (f formState) sections() []formSection {
+func (f *formState) sections() []formSection {
 	out := make([]formSection, 0, len(formSections))
 	for _, sec := range formSections {
 		ids := make([]int, 0, len(sec.fields)+len(f.p.Shares))
@@ -422,7 +426,7 @@ func (f formState) sections() []formSection {
 }
 
 // fields lists the rows this form shows, in order.
-func (f formState) fields() []int {
+func (f *formState) fields() []int {
 	ids := make([]int, 0, fieldCount)
 	for _, sec := range f.sections() {
 		ids = append(ids, sec.fields...)
@@ -431,7 +435,7 @@ func (f formState) fields() []int {
 }
 
 // shows reports whether field id is one of this form's rows.
-func (f formState) shows(id int) bool {
+func (f *formState) shows(id int) bool {
 	return slices.Contains(f.fields(), id)
 }
 
@@ -457,7 +461,7 @@ func (f *formState) clearError() { f.err, f.errField = "", fieldNone }
 
 // fieldIndex is the focused field's position among the visible rows, which is
 // not its id once a row is hidden.
-func (f formState) fieldIndex() int {
+func (f *formState) fieldIndex() int {
 	for i, id := range f.fields() {
 		if id == f.field {
 			return i
@@ -480,7 +484,7 @@ func (f *formState) step(delta int, wrap bool) {
 }
 
 // dirty reports whether anything differs from the profile as opened.
-func (f formState) dirty() bool {
+func (f *formState) dirty() bool {
 	// Numbers that make no list leave p as every monitor would.
 	if _, err := f.typedMonitors(); err != nil {
 		return true
@@ -565,7 +569,7 @@ func (m Model) openForm(oldName string, p config.Profile) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (f formState) textFocused() bool {
+func (f *formState) textFocused() bool {
 	if _, ok := shareIndex(f.field); ok && f.shareEdit >= 0 {
 		return true
 	}
@@ -808,7 +812,7 @@ func (f *formState) focus(id int) {
 // it has to be filled, or what leaving it empty does. The password hints say
 // only what a blank does; the form never asks the keyring whether a password
 // is stored.
-func (f formState) emptyHint(id int) string {
+func (f *formState) emptyHint(id int) string {
 	switch id {
 	case fieldName, fieldHost, fieldUser:
 		return "required"

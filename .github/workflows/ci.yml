@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   verify:
-    uses: gaius-codius/go-ci/.github/workflows/go.yml@c2d8f3db725801cb8a6cf73ddedaf949bd5bdca7 # v2.1.1
+    uses: gaius-codius/go-ci/.github/workflows/go.yml@4974d37e2f1761c922515236ae261b04049c367b # v2.2.0
     with:
       runs-on: '["ubuntu-latest"]'
       mise-cache: true
